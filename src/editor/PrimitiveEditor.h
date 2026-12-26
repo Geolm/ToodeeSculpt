@@ -6,7 +6,7 @@
 #include "../system/aabb.h"
 #include "../system/serializer.h"
 #include "../system/log.h"
-#include "../shaders/common.h"
+#include "../renderer/renderer.h"
 #include "primitive.h"
 #include "primitive_list.h"
 
@@ -14,7 +14,6 @@
 
 struct mu_Context;
 struct renderer;
-struct GLFWwindow;
 
 enum {PRIMITIVES_STACK_RESERVATION = 100};
 
@@ -25,9 +24,9 @@ public:
     PrimitiveEditor();
     ~PrimitiveEditor();
 
-    virtual void OnKeyEvent(int key, int scancode, int action, int mods);
+    virtual void OnKeyEvent(int key, int action, uint32_t mods);
     virtual void OnMouseMove(vec2 pos);
-    virtual void OnMouseButton(int button, int action, int mods);
+    virtual void OnMouseButton(int button, int action, uint32_t mods);
     virtual void Draw(struct renderer* context);
     virtual void DebugInterface(struct mu_Context* gui_context);
 
@@ -41,7 +40,7 @@ public:
     virtual void Undo();
     virtual void Delete();
 
-    void Init(struct GLFWwindow* window, aabb zone, struct undo_context* undo);
+    void Init(aabb zone, struct undo_context* undo);
     void UndoSnapshot();
     void Serialize(serializer_context* context, bool normalization);
     void Deserialize(serializer_context* context, uint16_t major, uint16_t minor, bool normalization);
@@ -84,9 +83,7 @@ private:
     uint32_t m_SelectedPrimitiveIndex;
 
     // ui
-    struct GLFWwindow* m_pWindow {nullptr};
     aabb m_EditionZone;
-    int m_SDFOperationComboBox;
     vec2 m_MousePosition;
     vec2 m_MouseLastPosition;
     bool m_AABBDebug;

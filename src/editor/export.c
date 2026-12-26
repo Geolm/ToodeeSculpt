@@ -70,13 +70,6 @@ void shadertoy_export_primitive(struct string_buffer* b, struct primitive * cons
             break;
         }
 
-        case shape_uneven_capsule:
-        {
-            bprintf(b, "sd_uneven_capsule(p, vec2(%f, %f), vec2(%f, %f), %f, %f);\n", 
-                    p->m_Points[0].x, p->m_Points[0].y, p->m_Points[1].x, p->m_Points[1].y, p->m_Roundness, p->m_Radius);
-            break;
-        }
-
         default: log_error("shape type %d cannot be exported", p->m_Shape); break;
     }
 
@@ -86,26 +79,9 @@ void shadertoy_export_primitive(struct string_buffer* b, struct primitive * cons
     if (p->m_Shape == shape_oriented_box || p->m_Shape == shape_triangle)
         bprintf(b, "\td%d -= %f;\n", index, p->m_Roundness);
 
-    switch(p->m_Operator)
-    {
-        case op_add : 
-        {
-            bprintf(b, "\tblend = smooth_minimum(d%d, d, pixel_size);\n", index);
-            bprintf(b, "\td = blend.x;\n");
-            bprintf(b, "\tcolor = mix(vec3(%f, %f, %f), color, blend.y);\n", p->m_Color.red, p->m_Color.green, p->m_Color.blue);
-            break;
-        }
-        case op_union : 
-        {
-            bprintf(b, "\tblend = smooth_minimum(d%d, d, %f);\n", index, smooth_value);
-            bprintf(b, "\td = blend.x;\n");
-            bprintf(b, "\tcolor = mix(vec3(%f, %f, %f), color, blend.y);\n", p->m_Color.red, p->m_Color.green, p->m_Color.blue);
-            break;
-        }
-        
-        case op_subtraction : bprintf(b, "\td = smooth_substraction(d, d%d, 0.0);\n", index);break;
-        default:break;
-    }
+    bprintf(b, "\tblend = smooth_minimum(d%d, d, %f);\n", index, smooth_value);
+    bprintf(b, "\td = blend.x;\n");
+    bprintf(b, "\tcolor = mix(vec3(%f, %f, %f), color, blend.y);\n", p->m_Color.red, p->m_Color.green, p->m_Color.blue);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

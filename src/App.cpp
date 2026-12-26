@@ -1,9 +1,5 @@
-#include "renderer/Metal.hpp"
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
-#define GLFW_EXPOSE_NATIVE_COCOA
-#include <GLFW/glfw3native.h>
 #include "App.h"
+#include "../third_party/sokol_app.h"
 
 #include "system/random.h"
 #include "system/microui.h"
@@ -14,13 +10,12 @@
 #include "system/whereami.h"
 #include <string.h>
 #include "editor/Editor.h"
-#include "MouseCursors.h"
 #include "icons.h"
 #include "renderer/renderer.h"
 
 #define UNUSED_VARIABLE(a) (void)(a)
 
-static inline draw_color from_mu_color(mu_Color color) {return draw_color(color.r, color.g, color.b, color.a);}
+static inline draw_color from_mu_color(mu_Color color) {return draw_color_rgba(color.r, color.g, color.b, color.a);}
 static inline mu_Color to_mu_color(uint32_t packed_color) 
 {
     mu_Color result;
@@ -32,60 +27,10 @@ static inline mu_Color to_mu_color(uint32_t packed_color)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void App::Init(MTL::Device* device, GLFWwindow* window, uint16_t viewport_width, uint16_t viewport_height)
+void App::Init(void* device, uint32_t framebuffer_width, uint32_t framebuffer_height)
 {
-    m_Device = device;
-    m_Window = window;
-    
-    int width, height;
-    glfwGetFramebufferSize(m_Window, &width, &height);
-
-    m_WindowWidth = (uint16_t) width;
-    m_WindowHeight = (uint16_t) height;
-    m_ViewportWidth = viewport_width;
-    m_ViewportHeight = viewport_height;
-
-    m_ScaleX = (float) m_ViewportWidth / (float) m_WindowWidth;
-    m_ScaleY = (float) m_ViewportHeight / (float) m_WindowHeight;
-
-    glfwGetWindowContentScale(window, &m_DPIScaleX, &m_DPIScaleY);
-
-    m_pRenderer = renderer_init(m_Device, m_WindowWidth, m_WindowHeight);
+    m_pRenderer = renderer_init(device, framebuffer_width, framebuffer_height);
     InitGui();
-
-    glfwSetWindowUserPointer(window, this);
-    glfwSetKeyCallback(window, [](GLFWwindow* window, int key, int scancode, int action, int mods) 
-    {
-        App* user_ptr = (App*) glfwGetWindowUserPointer(window);
-        user_ptr->OnKeyEvent(key, scancode, action, mods);
-    });
-
-    glfwSetFramebufferSizeCallback(window, [](GLFWwindow* window, int width, int height)
-    {
-        App* user_ptr = (App*) glfwGetWindowUserPointer(window);
-        user_ptr->OnWindowResize(width, height);
-    });
-
-    glfwSetCursorPosCallback(window, [] (GLFWwindow* window, double xpos, double ypos)
-    {
-        App* user_ptr = (App*) glfwGetWindowUserPointer(window);
-        user_ptr->OnMouseMove((float)xpos, (float)ypos);
-    });
-
-    glfwSetMouseButtonCallback(window, [] (GLFWwindow* window, int button, int action, int mods)
-    {
-        App* user_ptr = (App*) glfwGetWindowUserPointer(window);
-        user_ptr->OnMouseButton(button, action, mods);
-    });
-
-    glfwSetScrollCallback(window, [] (GLFWwindow* window, double xoffset, double yoffset)
-    {
-        App* user_ptr = (App*) glfwGetWindowUserPointer(window);
-        mu_input_scroll(user_ptr->m_pGuiContext, (int)xoffset, (int)yoffset);
-    });
-
-    MouseCursors::CreateInstance();
-    MouseCursors::GetInstance().Init(window);
 
     stm_setup();
     m_LastTime = m_StartTime = stm_now();
@@ -94,7 +39,7 @@ void App::Init(MTL::Device* device, GLFWwindow* window, uint16_t viewport_width,
     RetrieveFolderPath();
 
     m_pEditor = new Editor;
-    m_pEditor->Init(m_Window, (aabb) {.min = (vec2) {510.f, 100.f}, .max = (vec2) {1410.f, 1000.f}}, m_pFolderPath);
+    m_pEditor->Init((aabb) {.min = (vec2) {510.f, 100.f}, .max = (vec2) {1410.f, 1000.f}}, m_pFolderPath);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -119,10 +64,10 @@ void App::InitGui()
         UNUSED_VARIABLE(font);
         if (len == -1)
             len = (int)strlen(text);
-        return len * FONT_WIDTH;
+        return len * 15;
     };
 
-    m_pGuiContext->text_height = [] (mu_Font font) -> int { UNUSED_VARIABLE(font); return FONT_HEIGHT; };
+    m_pGuiContext->text_height = [] (mu_Font font) -> int { UNUSED_VARIABLE(font); return 22; };
 
     hueshift_ramp_desc ramp = 
     {
@@ -144,7 +89,6 @@ void App::InitGui()
 //----------------------------------------------------------------------------------------------------------------------------
 void App::DrawGui()
 {
-    renderer_set_cliprect(m_pRenderer, 0, 0, UINT16_MAX, UINT16_MAX);
 
     mu_Command *cmd = NULL;
     while (mu_next_command(m_pGuiContext, &cmd))
@@ -166,13 +110,10 @@ void App::DrawGui()
             renderer_draw_box(m_pRenderer, x0, y0, x1, y1, from_mu_color(cmd->rect.color));
             break;
         }
-        case MU_COMMAND_CLIP : 
+        case MU_COMMAND_CLIP :
         {
-            uint16_t min_x = uint16_t(float(cmd->rect.rect.x * m_ScaleX));
-            uint16_t min_y = uint16_t(float(cmd->rect.rect.x * m_ScaleY));
-            uint16_t max_x = uint16_t(float(cmd->rect.rect.x + cmd->rect.rect.w) * m_ScaleX);
-            uint16_t max_y = uint16_t(float(cmd->rect.rect.y + cmd->rect.rect.h) * m_ScaleY);
-            renderer_set_cliprect(m_pRenderer, min_x, min_y, max_x, max_y);
+            renderer_set_cliprect(m_pRenderer, (float)cmd->rect.rect.x, (float)cmd->rect.rect.y,
+                                  (float)(cmd->rect.rect.x + cmd->rect.rect.w), (float)(cmd->rect.rect.y + cmd->rect.rect.h));
             break;
         }
         case MU_COMMAND_ICON :
@@ -185,7 +126,7 @@ void App::DrawGui()
             bool mouse_over = rect_overlaps_vec2(cmd->icon.rect, m_pGuiContext->mouse_pos);
             switch(cmd->icon.id)
             {
-                case MU_ICON_CLOSE : DrawIcon(m_pRenderer, box, ICON_CLOSE, draw_color(na16_red), draw_color(na16_dark_brown), 0.f);break;
+                case MU_ICON_CLOSE : DrawIcon(m_pRenderer, box, ICON_CLOSE, na16_red, na16_dark_brown, 0.f);break;
                 default: DrawIcon(m_pRenderer, box, (enum icon_type) cmd->icon.id, primary_color, secondary_color, mouse_over ? m_AnimationTime : 0.f);break;
             }
             break;
@@ -195,7 +136,7 @@ void App::DrawGui()
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void App::Update(CA::MetalDrawable* drawable)
+void App::Update(void* drawable)
 {
     m_Time = (float)stm_sec(stm_since(m_StartTime));
     m_DeltaTime = (float) stm_sec(stm_laptime(&m_LastTime));
@@ -205,7 +146,7 @@ void App::Update(CA::MetalDrawable* drawable)
         m_AnimationTime -= 60.f;
 
     mu_begin(m_pGuiContext);
-    renderer_begin_frame(m_pRenderer, m_Time);
+    renderer_begin_frame(m_pRenderer);
     m_pEditor->Draw(m_pRenderer);
     m_pEditor->UserInterface(m_pGuiContext);
 
@@ -234,90 +175,112 @@ void App::Update(CA::MetalDrawable* drawable)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void App::OnKeyEvent(int key, int scancode, int action, int mods)
+void App::OnKeyEvent(int key, int action, uint32_t mods)
 {
-    UNUSED_VARIABLE(scancode);
-    if (key >= GLFW_KEY_SPACE && key <= GLFW_KEY_Z && action == GLFW_PRESS)
-    {
-        char text[2] = {(char)key, 0};
-        
-        if (!(mods&GLFW_MOD_SHIFT))
-            text[0] = tolower(key);
-
-        mu_input_text(m_pGuiContext, text);
-    }
-
     int ui_key = 0;
-    if (key == GLFW_KEY_BACKSPACE)
+    if (key == SAPP_KEYCODE_BACKSPACE)
         ui_key |= MU_KEY_BACKSPACE;
 
-    if (key == GLFW_KEY_ENTER)
+    if (key == SAPP_KEYCODE_ENTER)
         ui_key |= MU_KEY_RETURN;
 
-    if (key == GLFW_KEY_RIGHT_SHIFT || key == GLFW_KEY_LEFT_SHIFT)
+    if (key == SAPP_KEYCODE_LEFT_SHIFT || key == SAPP_KEYCODE_RIGHT_SHIFT)
         ui_key |= MU_KEY_SHIFT;
 
-    if (key == GLFW_KEY_RIGHT_CONTROL || key == GLFW_KEY_LEFT_CONTROL)
+    if (key == SAPP_KEYCODE_LEFT_CONTROL || key == SAPP_KEYCODE_RIGHT_CONTROL)
         ui_key |= MU_KEY_CTRL;
 
-    if (key == GLFW_KEY_LEFT_ALT || key == GLFW_KEY_RIGHT_ALT)
+    if (key == SAPP_KEYCODE_LEFT_ALT || key == SAPP_KEYCODE_RIGHT_ALT)
         ui_key |= MU_KEY_ALT;
 
-    if (action == GLFW_PRESS)
+    if (action == 1)
         mu_input_keydown(m_pGuiContext, ui_key);
 
-    if (action == GLFW_RELEASE)
+    if (action == 0)
         mu_input_keyup(m_pGuiContext, ui_key);
 
-    if (key == GLFW_KEY_R && action == GLFW_PRESS && mods&GLFW_MOD_SUPER)
-        renderer_reload_shaders(m_pRenderer);
-
-    m_pEditor->OnKeyEvent(key, scancode, action, mods);
+    m_pEditor->OnKeyEvent(key, action, mods);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void App::OnWindowResize(int width, int height)
+void App::OnChar(uint32_t char_code)
 {
-    m_WindowWidth = (uint16_t) width;
-    m_WindowHeight = (uint16_t) height;
-    renderer_resize(m_pRenderer, m_WindowWidth, m_WindowHeight);
+    if (char_code < 0x20 || char_code > 0x10ffff)
+        return;
+
+    char text[5];
+    if (char_code < 0x80)
+    {
+        text[0] = (char)char_code;
+        text[1] = 0;
+    }
+    else if (char_code < 0x800)
+    {
+        text[0] = (char)(0xc0 | (char_code >> 6));
+        text[1] = (char)(0x80 | (char_code & 0x3f));
+        text[2] = 0;
+    }
+    else if (char_code < 0x10000)
+    {
+        text[0] = (char)(0xe0 | (char_code >> 12));
+        text[1] = (char)(0x80 | ((char_code >> 6) & 0x3f));
+        text[2] = (char)(0x80 | (char_code & 0x3f));
+        text[3] = 0;
+    }
+    else
+    {
+        text[0] = (char)(0xf0 | (char_code >> 18));
+        text[1] = (char)(0x80 | ((char_code >> 12) & 0x3f));
+        text[2] = (char)(0x80 | ((char_code >> 6) & 0x3f));
+        text[3] = (char)(0x80 | (char_code & 0x3f));
+        text[4] = 0;
+    }
+
+    mu_input_text(m_pGuiContext, text);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void App::OnMouseMove(float x, float y)
+void App::OnWindowResize(uint32_t framebuffer_width, uint32_t framebuffer_height)
 {
-    x *= m_ScaleX * m_DPIScaleX;
-    y *= m_ScaleY * m_DPIScaleY;
+    renderer_resize(m_pRenderer, framebuffer_width, framebuffer_height);
+}
 
-    mu_input_mousemove(m_pGuiContext, (int)x, (int)y);
-    m_MousePos = (vec2) {x, y};
+//----------------------------------------------------------------------------------------------------------------------------
+void App::OnMouseMove(vec2 pos)
+{
+    mu_input_mousemove(m_pGuiContext, (int)pos.x, (int)pos.y);
+    m_MousePos = pos;
     m_pEditor->OnMouseMove(m_MousePos);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void App::OnMouseButton(int button, int action, int mods)
+void App::OnMouseButton(int button, int action, uint32_t mods)
 {
-    UNUSED_VARIABLE(mods);
     int mu_button = 0;
     switch(button)
     {
-    case GLFW_MOUSE_BUTTON_LEFT : mu_button = MU_MOUSE_LEFT; break;
-    case GLFW_MOUSE_BUTTON_MIDDLE : mu_button = MU_MOUSE_MIDDLE; break;
-    case GLFW_MOUSE_BUTTON_RIGHT : mu_button = MU_MOUSE_RIGHT; break;
+    case SAPP_MOUSEBUTTON_LEFT : mu_button = MU_MOUSE_LEFT; break;
+    case SAPP_MOUSEBUTTON_MIDDLE : mu_button = MU_MOUSE_MIDDLE; break;
+    case SAPP_MOUSEBUTTON_RIGHT : mu_button = MU_MOUSE_RIGHT; break;
     }
 
-    if (action == GLFW_PRESS)
+    if (action == 1)
         mu_input_mousedown(m_pGuiContext, (int)m_MousePos.x, (int)m_MousePos.y, mu_button);
-    else if (action == GLFW_RELEASE)
+    else if (action == 0)
         mu_input_mouseup(m_pGuiContext, (int)m_MousePos.x, (int)m_MousePos.y, mu_button);
 
     m_pEditor->OnMouseButton(button, action, mods);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
+void App::OnMouseScroll(float scroll_x, float scroll_y)
+{
+    mu_input_scroll(m_pGuiContext, (int)scroll_x, (int)scroll_y);
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
 void App::Terminate()
 {
-    MouseCursors::GetInstance().Terminate();
     m_pEditor->Terminate();
     delete m_pEditor;
     renderer_terminate(m_pRenderer);

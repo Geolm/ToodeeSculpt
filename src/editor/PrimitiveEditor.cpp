@@ -1,6 +1,7 @@
 #include "../renderer/renderer.h"
 #include "../system/microui.h"
 #include "../MouseCursors.h"
+#include "../../third_party/sokol_app.h"
 #include "../system/palettes.h"
 #include "../system/point_in.h"
 #include "../system/undo.h"
@@ -8,9 +9,6 @@
 #include "PrimitiveEditor.h"
 #include "tds.h"
 #include "../icons.h"
-
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
 
 #define UNUSED_VARIABLE(a) (void)(a)
 
@@ -27,7 +25,7 @@ PrimitiveEditor::~PrimitiveEditor()
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::Init(struct GLFWwindow* window, aabb zone, struct undo_context* undo)
+void PrimitiveEditor::Init(aabb zone, struct undo_context* undo)
 {
     plist_init(PRIMITIVES_STACK_RESERVATION);
     cc_init(&m_MultipleSelection);
@@ -37,11 +35,10 @@ void PrimitiveEditor::Init(struct GLFWwindow* window, aabb zone, struct undo_con
     m_SnapToGrid = false;
     m_GridSubdivision = 20.f;
     m_AABBDebug = false;
-    m_PointColor = draw_color(0x10e010, 128);
-    m_SelectedPrimitiveColor = draw_color(0x101020, 128);
-    m_HoveredPrimitiveColor = draw_color(0x101020, 64);
+    m_PointColor = draw_color_rgb(0x10e010, 128);
+    m_SelectedPrimitiveColor = draw_color_rgb(0x101020, 128);
+    m_HoveredPrimitiveColor = draw_color_rgb(0x101020, 64);
     m_GlobalOutline = 0;
-    m_pWindow = window;
     palette_default(&primitive_palette);
     New();
 }
@@ -51,7 +48,6 @@ void PrimitiveEditor::New()
 {
     m_CurrentState = state::IDLE;
     m_CurrentPoint = 0;
-    m_SDFOperationComboBox = 0;
     m_SmoothBlend = VEC2_SQR2;
     m_AlphaValue = 1.f;
     SetSelectedPrimitive(INVALID_INDEX);
@@ -63,10 +59,9 @@ void PrimitiveEditor::New()
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::OnKeyEvent(int key, int scancode, int action, int mods)
+void PrimitiveEditor::OnKeyEvent(int key, int action, uint32_t mods)
 {
     UNUSED_VARIABLE(key);
-    UNUSED_VARIABLE(scancode);
     UNUSED_VARIABLE(action);
     UNUSED_VARIABLE(mods);
 }
@@ -141,9 +136,9 @@ void PrimitiveEditor::OnMouseMove(vec2 pos)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::OnMouseButton(int button, int action, int mods)
+void PrimitiveEditor::OnMouseButton(int button, int action, uint32_t mods)
 {
-    bool left_button_pressed = (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS);
+    bool left_button_pressed = (button == SAPP_MOUSEBUTTON_LEFT && action == 1);
 
     // selecting primitive
     if (GetState() == state::IDLE && left_button_pressed && aabb_test_point(&m_EditionZone, m_MousePosition))
@@ -165,7 +160,7 @@ void PrimitiveEditor::OnMouseButton(int button, int action, int mods)
             if (GetState() == state::IDLE && !SelectPrimitive() && SelectedPrimitiveValid())
             {
                 // copy a primitive
-                if (mods&GLFW_MOD_SUPER)
+                if (mods & SAPP_MODIFIER_SUPER)
                     DuplicateSelected();
                 
                 m_Reference = m_MousePosition;
@@ -179,7 +174,7 @@ void PrimitiveEditor::OnMouseButton(int button, int action, int mods)
     // moving point
     else if (GetState() == state::MOVING_POINT && m_pGrabbedPoint != nullptr)
     {
-        if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+        if (button == SAPP_MOUSEBUTTON_LEFT && action == 0)
         {
             primitive_update_aabb(plist_get(m_SelectedPrimitiveIndex));
             SetState(state::IDLE);
@@ -187,7 +182,7 @@ void PrimitiveEditor::OnMouseButton(int button, int action, int mods)
         }
     }
     // moving primitive
-    else if (GetState() == state::MOVING_PRIMITIVE && button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
+    else if (GetState() == state::MOVING_PRIMITIVE && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
     {
         primitive_update_aabb(plist_get(m_SelectedPrimitiveIndex));
         if (!vec2_similar(m_StartingPoint, m_MousePosition, 0.1f))
@@ -249,13 +244,10 @@ void PrimitiveEditor::OnMouseButton(int button, int action, int mods)
     if (GetState() == state::CREATE_PRIMITIVE)
     {
         primitive new_primitive;
-        primitive_init(&new_primitive, m_PrimitiveShape, op_union, unpacked_color(primitive_palette.entries[0]), m_Roundness, m_Width);
+        primitive_init(&new_primitive, m_PrimitiveShape, unpacked_color(primitive_palette.entries[0]), m_Roundness, m_Width);
 
         if (m_PrimitiveShape == shape_arc || m_PrimitiveShape == shape_spline)
             new_primitive.m_Thickness = m_Roundness * 2.f;
-
-        if (m_PrimitiveShape == shape_uneven_capsule)
-            new_primitive.m_Radius = m_Roundness;
 
         for(uint32_t i=0; i<primitive_get_num_points(m_PrimitiveShape); ++i)
             primitive_set_points(&new_primitive, i, m_PrimitivePoints[i]);
@@ -319,31 +311,31 @@ void PrimitiveEditor::Draw(struct renderer* context)
     renderer_set_cliprect_relative(context, &m_EditionZone);
 
     // drawing *the* primitives
-    renderer_begin_combination(context, m_SmoothBlend);
+    renderer_begin_combination(context, m_SmoothBlend, m_GlobalOutline != 0);
 
     for(uint32_t i=0; i<plist_size(); ++i)
         primitive_draw_alpha(plist_get(i), context, m_AlphaValue);
 
-    renderer_end_combination(context, m_GlobalOutline);
+    renderer_end_combination(context);
 
     if (GetState() == state::ADDING_POINTS)
     {
         for(uint32_t i=0; i<m_CurrentPoint; ++i)
-            renderer_draw_disc(context, m_PrimitivePoints[i], primitive_point_radius, -1.f, fill_solid, m_PointColor, op_add);
+            renderer_draw_disc(context, m_PrimitivePoints[i], primitive_point_radius, -1.f, fill_solid, m_PointColor);
 
         // preview primitive
         if (m_CurrentPoint == 1)
-            renderer_draw_orientedbox(context, m_PrimitivePoints[0], m_MousePosition, 0.f, 0.f, -1.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_orientedbox(context, m_PrimitivePoints[0], m_MousePosition, 0.f, 0.f, -1.f, fill_solid, m_SelectedPrimitiveColor);
 
         if (m_PrimitiveShape == shape_triangle) 
         {
             if (m_CurrentPoint == 2 || (m_CurrentPoint == 3 && vec2_similar(m_PrimitivePoints[1], m_PrimitivePoints[2], 0.001f)))
-                renderer_draw_triangle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_MousePosition, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+                renderer_draw_triangle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_MousePosition, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor);
         }
         else if (m_PrimitiveShape == shape_arc)
         {
             if (m_CurrentPoint == 2 || (m_CurrentPoint == 3 && vec2_similar(m_PrimitivePoints[1], m_PrimitivePoints[2], 0.001f)))
-                renderer_draw_arc_from_circle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_MousePosition, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+                renderer_draw_arc_from_circle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_MousePosition, 0.f, fill_solid, m_SelectedPrimitiveColor);
         }
         else if (m_PrimitiveShape == shape_spline)
         {
@@ -352,56 +344,54 @@ void PrimitiveEditor::Draw(struct renderer* context)
             else if (m_CurrentPoint == 3 || (m_CurrentPoint == 4 && vec2_similar(m_PrimitivePoints[2], m_PrimitivePoints[3], 0.001f)))
                 primitive_draw_spline(context, (vec2[]) {m_PrimitivePoints[0], m_PrimitivePoints[1], m_PrimitivePoints[2], m_MousePosition}, 4, 0.f, m_SelectedPrimitiveColor);
         }
-        renderer_draw_disc(context, m_MousePosition, primitive_point_radius, -1.f, fill_solid, m_PointColor, op_add);
+        renderer_draw_disc(context, m_MousePosition, primitive_point_radius, -1.f, fill_solid, m_PointColor);
     }
     else if (GetState() == state::SET_WIDTH)
     {
-        renderer_draw_disc(context, m_Reference, primitive_point_radius, -1.f, fill_solid, m_PointColor, op_add);
+        renderer_draw_disc(context, m_Reference, primitive_point_radius, -1.f, fill_solid, m_PointColor);
 
         if (m_PrimitiveShape == shape_oriented_box)
-            renderer_draw_orientedbox(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_orientedbox(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor);
         else if (m_PrimitiveShape == shape_oriented_ellipse)
-            renderer_draw_ellipse(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_ellipse(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, 0.f, fill_solid, m_SelectedPrimitiveColor);
         else if (m_PrimitiveShape == shape_trapezoid)
-            renderer_draw_trapezoid(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_Width, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_trapezoid(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_Width, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor);
     }
     else if (GetState() == state::SET_SECOND_WIDTH)
     {
-        renderer_draw_trapezoid(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_SecondWidth, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+        renderer_draw_trapezoid(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_SecondWidth, 0.f, 0.f, fill_solid, m_SelectedPrimitiveColor);
     }
     else if (GetState() == state::SET_ROUNDNESS)
     {
-        renderer_draw_disc(context, m_Reference, primitive_point_radius, -1.f, fill_solid, m_PointColor, op_add);
+        renderer_draw_disc(context, m_Reference, primitive_point_radius, -1.f, fill_solid, m_PointColor);
 
         // preview primitive
         if (m_PrimitiveShape == shape_triangle)
-            renderer_draw_triangle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_PrimitivePoints[2], m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_triangle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_PrimitivePoints[2], m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor);
         else if (m_PrimitiveShape == shape_disc)
-            renderer_draw_disc(context, m_PrimitivePoints[0], m_Roundness, -1.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_disc(context, m_PrimitivePoints[0], m_Roundness, -1.f, fill_solid, m_SelectedPrimitiveColor);
         else if (m_PrimitiveShape == shape_oriented_box)
-            renderer_draw_orientedbox(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_orientedbox(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor);
         else if (m_PrimitiveShape == shape_arc)
         {
             float thickness = float_min(m_Roundness * 2.f, primitive_max_thickness);
-            renderer_draw_arc_from_circle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_PrimitivePoints[2], thickness, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_arc_from_circle(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_PrimitivePoints[2], thickness, fill_solid, m_SelectedPrimitiveColor);
         }
         else if (m_PrimitiveShape == shape_spline)
         {
             float thickness = float_min(m_Roundness * 2.f, primitive_max_thickness);
             primitive_draw_spline(context, m_PrimitivePoints, primitive_get_num_points(m_PrimitiveShape), thickness, m_SelectedPrimitiveColor);
         }
-        else if (m_PrimitiveShape == shape_uneven_capsule)
-            renderer_draw_unevencapsule(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Roundness, m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
         else if (m_PrimitiveShape == shape_trapezoid)
-            renderer_draw_trapezoid(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_SecondWidth, m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+            renderer_draw_trapezoid(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Width, m_SecondWidth, m_Roundness, 0.f, fill_solid, m_SelectedPrimitiveColor);
     }
     else if (GetState() == state::SET_ANGLE)
     {
-        renderer_draw_pie(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Aperture, 0.f, fill_solid, m_SelectedPrimitiveColor, op_add);
+        renderer_draw_pie(context, m_PrimitivePoints[0], m_PrimitivePoints[1], m_Aperture, 0.f, fill_solid, m_SelectedPrimitiveColor);
     }
     else if (GetState() == state::IDLE)
     {
-        MouseCursors::GetInstance().Default();
+        MouseCursors::Default();
         for(uint32_t i=0; i<plist_size(); ++i)
         {
             primitive *primitive = plist_get(i);
@@ -409,7 +399,7 @@ void PrimitiveEditor::Draw(struct renderer* context)
             {
                 primitive_draw_selected(primitive, context, m_HoveredPrimitiveColor);
                 if (i == m_SelectedPrimitiveIndex)
-                    MouseCursors::GetInstance().Set(MouseCursors::Hand);
+                    MouseCursors::Set(MouseCursors::Hand);
             }
         }
 
@@ -436,11 +426,11 @@ void PrimitiveEditor::Draw(struct renderer* context)
         for(uint32_t i=0; i<plist_size(); ++i)
         {
             primitive *p = plist_get(i);
-            primitive_draw_aabb(p, context, draw_color(0x3fe01010));
+            primitive_draw_aabb(p, context, 0x3fe01010u);
         }
     }
 
-    renderer_set_cliprect(context, 0, 0, UINT16_MAX, UINT16_MAX);
+    renderer_pop_clip(context);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -516,12 +506,6 @@ void PrimitiveEditor::Toolbar(struct mu_Context* gui_context)
             SetState(state::ADDING_POINTS);
         }
 
-        if (mu_button_ex(gui_context, NULL, ICON_CAPSULE, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_uneven_capsule;
-            SetState(state::ADDING_POINTS);
-        }
-
         if (mu_button_ex(gui_context, NULL, ICON_SPLINE, 0) && GetState() == state::IDLE)
         {
             m_PrimitiveShape = shape_spline;
@@ -544,7 +528,6 @@ void PrimitiveEditor::Toolbar(struct mu_Context* gui_context)
         if (mu_button_ex(gui_context, NULL, ICON_SCALE, 0) && selected && GetState() == state::IDLE)
         {
             m_Reference = selected->m_AABB.max;
-            glfwSetCursorPos(m_pWindow, m_Reference.x, m_Reference.y);
             SetState(state::SCALING_PRIMITIVE);
         }
 
@@ -552,7 +535,6 @@ void PrimitiveEditor::Toolbar(struct mu_Context* gui_context)
         {
             SetState(state::ROTATING_PRIMITIVE);
             m_Reference = primitive_compute_center(&m_CopiedPrimitive);
-            glfwSetCursorPos(m_pWindow, selected->m_AABB.max.x, m_Reference.y);
         }
 
         if (mu_button_ex(gui_context, NULL, ICON_LAYERUP, 0) && selected && GetState() == state::IDLE)
@@ -708,7 +690,7 @@ void PrimitiveEditor::Delete()
 //----------------------------------------------------------------------------------------------------------------------------
 void PrimitiveEditor::Export()
 {
-    plist_export(m_pWindow, m_SmoothBlend, &m_EditionZone);
+    plist_export(m_SmoothBlend, &m_EditionZone);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -717,13 +699,13 @@ void PrimitiveEditor::SetState(enum state new_state)
     if (GetState() == state::IDLE && new_state == state::ADDING_POINTS)
     {
         m_CurrentPoint = 0;
-        MouseCursors::GetInstance().Set(MouseCursors::CrossHair);
+        MouseCursors::Set(MouseCursors::CrossHair);
     }
 
     if (new_state == state::SCALING_PRIMITIVE)
     {
         m_CopiedPrimitive = *(plist_get(m_SelectedPrimitiveIndex));
-        MouseCursors::GetInstance().Set(MouseCursors::HResize);
+        MouseCursors::Set(MouseCursors::HResize);
     }
 
     if (new_state == state::ROTATING_PRIMITIVE)
@@ -731,45 +713,45 @@ void PrimitiveEditor::SetState(enum state new_state)
         m_CopiedPrimitive = *(plist_get(m_SelectedPrimitiveIndex));
 
         m_Angle = 0.f;
-        MouseCursors::GetInstance().Set(MouseCursors::CrossHair);
+        MouseCursors::Set(MouseCursors::CrossHair);
     }
 
     if (new_state == state::SET_ROUNDNESS)
     {
         m_Reference = m_MousePosition;
         m_Roundness = 0.f;
-        MouseCursors::GetInstance().Set(MouseCursors::HResize);
+        MouseCursors::Set(MouseCursors::HResize);
     }
 
     if (new_state == state::SET_WIDTH)
     {
         m_Width = 0.f;
         m_Reference = m_MousePosition;
-        MouseCursors::GetInstance().Set(MouseCursors::HResize);
+        MouseCursors::Set(MouseCursors::HResize);
     }
 
     if (new_state == state::SET_SECOND_WIDTH)
     {
         m_SecondWidth = m_Width;
         m_Reference = m_PrimitivePoints[1];
-        MouseCursors::GetInstance().Set(MouseCursors::HResize);
+        MouseCursors::Set(MouseCursors::HResize);
     }
 
     if (new_state == state::SET_ANGLE)
     {
         m_Aperture = 0.f;
         m_Reference = m_MousePosition;
-        MouseCursors::GetInstance().Set(MouseCursors::HResize);
+        MouseCursors::Set(MouseCursors::HResize);
     }
 
     if (GetState() == state::MOVING_POINT && new_state == state::IDLE)
         m_pGrabbedPoint = nullptr;
 
     if (new_state == state::MOVING_POINT)
-        MouseCursors::GetInstance().Set(MouseCursors::Hand);
+        MouseCursors::Set(MouseCursors::Hand);
 
     if (new_state == state::IDLE)
-        MouseCursors::GetInstance().Default();
+        MouseCursors::Default();
 
     m_CurrentState = new_state;
 }

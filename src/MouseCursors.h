@@ -1,12 +1,7 @@
 #pragma once
 
-#include "system/Singleton.h"
-
-struct GLFWwindow;
-struct GLFWcursor;
-
 //----------------------------------------------------------------------------------------------------------------------------
-class MouseCursors : public Singleton<MouseCursors>
+class MouseCursors
 {
 public:
     enum CursorType
@@ -21,13 +16,6 @@ public:
         Count = 7
     };
 
-    void Init(struct GLFWwindow* window);
-    void Set(CursorType cursor);
-    void Default();
-    void Terminate();
-
-
-private:
-    GLFWwindow* m_pWindow;
-    GLFWcursor** m_pCursors;
+    static void Set(CursorType cursor);
+    static void Default();
 };

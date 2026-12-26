@@ -1,6 +1,5 @@
 #pragma once
 
-struct GLFWwindow;
 struct mu_Context;
 class Editor;
 struct renderer;
@@ -10,14 +9,18 @@ struct renderer;
 class App
 {
 public:
-    void Init(MTL::Device* device, GLFWwindow* window, uint16_t viewport_width, uint16_t viewport_height);
-    void Update(CA::MetalDrawable* drawable);
+    void Init(void* device, uint32_t framebuffer_width, uint32_t framebuffer_height);
+    void Update(void* drawable);
     void Terminate();
 
-    void OnKeyEvent(int key, int scancode, int action, int mods);
-    void OnWindowResize(int width, int height);
-    void OnMouseMove(float x, float y);
-    void OnMouseButton(int button, int action, int mods);
+    void OnKeyEvent(int key, int action, uint32_t mods);
+    void OnChar(uint32_t char_code);
+    void OnWindowResize(uint32_t framebuffer_width, uint32_t framebuffer_height);
+    void OnMouseMove(vec2 pos);
+    void OnMouseButton(int button, int action, uint32_t mods);
+    void OnMouseScroll(float scroll_x, float scroll_y);
+
+    struct renderer* GetRenderer() { return m_pRenderer; }
 
 private:
     void InitGui();
@@ -25,15 +28,7 @@ private:
     void DrawGui();
 
 private:
-    MTL::Device* m_Device {nullptr};
-    renderer* m_pRenderer;
-    GLFWwindow* m_Window;
-    uint16_t m_WindowWidth;
-    uint16_t m_WindowHeight;
-    uint16_t m_ViewportWidth;
-    uint16_t m_ViewportHeight;
-    float m_ScaleX, m_ScaleY;
-    float m_DPIScaleX, m_DPIScaleY;
+    renderer* m_pRenderer {nullptr};
     mu_Context* m_pGuiContext {nullptr};
     vec2 m_MousePos;
     uint64_t m_StartTime;

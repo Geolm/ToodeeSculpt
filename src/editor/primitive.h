@@ -4,10 +4,12 @@
 #include <assert.h>
 #include "../system/aabb.h"
 #include "../system/color.h"
-#include "../shaders/common.h"
+#include "../renderer/renderer.h"
 #include "../system/serializer.h"
 #include "../system/palettes.h"
 #include "../system/biarc.h"
+
+#define INVALID_INDEX (0xffffffffu)
 
 enum {PRIMITIVE_MAXPOINTS = 4};
 
@@ -53,7 +55,6 @@ struct primitive
     float m_Radius;
     enum primitive_shape m_Shape;
     uint32_t m_NumArcs;
-    enum sdf_operator m_Operator;
     enum primitive_fillmode m_Fillmode;
     color4f m_Color;
 
@@ -70,7 +71,7 @@ extern "C" {
 struct mu_Context;
 struct renderer;
 
-void primitive_init(struct primitive* p, enum primitive_shape type, enum sdf_operator op, color4f color, float roundness, float width);
+void primitive_init(struct primitive* p, enum primitive_shape type, color4f color, float roundness, float width);
 bool primitive_test_mouse_cursor(struct primitive const* primitive, vec2 mouse_position, bool test_vertices);
 float primitive_distance_to_nearest_point(struct primitive const* primitive, vec2 reference);
 void primitive_update_aabb(struct primitive* primitive);
@@ -84,7 +85,7 @@ void primitive_rotate(struct primitive* p, float angle);
 void primitive_scale(struct primitive* p, float scale);
 void primitive_normalize(struct primitive* p, const aabb* box);
 void primitive_expand(struct primitive* p, const aabb* box);
-void primitive_draw(struct primitive* p, struct renderer* gfx_context, float roundness, draw_color color, enum sdf_operator op);
+void primitive_draw(struct primitive* p, struct renderer* gfx_context, float roundness, draw_color color);
 void primitive_draw_selected(struct primitive* p, struct renderer* gfx_context, draw_color color);
 void primitive_draw_alpha(struct primitive* p, struct renderer* gfx_context, float alpha);
 void primitive_draw_aabb(struct primitive* p, struct renderer* gfx_context, draw_color color);

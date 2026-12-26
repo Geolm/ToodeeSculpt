@@ -3,8 +3,7 @@
 #include "export.h"
 #include <assert.h>
 
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
+#include "../../third_party/sokol_app.h"
 
 #define CC_NO_SHORT_NAMES
 #include "../system/cc.h"
@@ -105,7 +104,7 @@ void plist_deserialize(serializer_context* context, uint16_t major, uint16_t min
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-void plist_export(struct GLFWwindow* window, float smooth_blend, const aabb* edition_zone)
+void plist_export(float smooth_blend, const aabb* edition_zone)
 {
     struct string_buffer clipboard = string_buffer_init(clipboard_buffer_size);
 
@@ -120,7 +119,7 @@ void plist_export(struct GLFWwindow* window, float smooth_blend, const aabb* edi
     }
 
     shadertoy_finalize(&clipboard);
-    glfwSetClipboardString(window, clipboard.buffer);
+    sapp_set_clipboard_string(clipboard.buffer);
 
     string_buffer_terminate(&clipboard);
 }

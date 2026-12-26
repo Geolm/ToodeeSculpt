@@ -11,9 +11,9 @@ public:
     EditorInterface() {}
     virtual ~EditorInterface() {}
 
-    virtual void OnKeyEvent(int key, int scancode, int action, int mods) = 0;
+    virtual void OnKeyEvent(int key, int action, uint32_t mods) = 0;
     virtual void OnMouseMove(vec2 pos) = 0;
-    virtual void OnMouseButton(int button, int action, int mods) = 0;
+    virtual void OnMouseButton(int button, int action, uint32_t mods) = 0;
     virtual void Draw(struct renderer* context) = 0;
     virtual void DebugInterface(struct mu_Context* gui_context) = 0;
 

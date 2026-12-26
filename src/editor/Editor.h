@@ -3,21 +3,20 @@
 #include "PrimitiveEditor.h"
 
 struct undo_context;
-struct GLFWwindow;
 
 #define POPUP_STRING_LENGTH (2048)
 
 class Editor
 {
 public:
-    void OnKeyEvent(int key, int scancode, int action, int mods);
+    void OnKeyEvent(int key, int action, uint32_t mods);
     void OnMouseMove(vec2 pos);
-    void OnMouseButton(int button, int action, int mods);
+    void OnMouseButton(int button, int action, uint32_t mods);
     void Draw(struct renderer* context);
     void DebugInterface(struct mu_Context* gui_context);
     void UserInterface(struct mu_Context* gui_context);
 
-    void Init(struct GLFWwindow* window, aabb zone, const char* folder_path);
+    void Init(aabb zone, const char* folder_path);
     void New();
     void Load();
     void Save();
@@ -49,7 +48,6 @@ private:
     vec2 m_PopupHalfSize;
     EditorInterface* m_pActiveEditor {nullptr};
     struct undo_context* m_pUndoContext;
-    struct GLFWwindow* m_Window;
 
     // menubar
     MenuBarState m_MenuBarState;

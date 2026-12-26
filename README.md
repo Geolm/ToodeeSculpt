@@ -34,7 +34,6 @@ Find more details in the the [documentation of the renderer](/doc/renderer.md)
 ## How to build
 ### Prerequisite
 * a macOS dev environment (xcode tools)
-* glfw (brew install glfw)
 * cmake
 ### Compilation
 * open a terminal in the folder

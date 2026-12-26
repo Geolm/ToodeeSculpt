@@ -10,26 +10,20 @@
 #include "../system/biarc.h"
 #include "color_box.h"
 
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
-
-static int g_SDFOperationComboBox = 0;
 static int g_SDFFillmodeComboBox = 0;
-static const char* g_sdf_op_names[op_last] = {"add", "blend", "sub", "overlap"};
 static const char* g_sdf_fillmode_names[fill_last] = {"solid", "outline", "hollow"};
-static draw_color point_color = (draw_color){.packed_data = 0x7f10e010};
+static draw_color point_color = 0x7f10e010u;
 
 #define UNUSED_VARIABLE(a) (void)(a)
 
 //----------------------------------------------------------------------------------------------------------------------------
-void primitive_init(struct primitive* p, enum primitive_shape shape, enum sdf_operator op, color4f color, float roundness, float width)
+void primitive_init(struct primitive* p, enum primitive_shape shape, color4f color, float roundness, float width)
 {
     p->m_Width = width;
     p->m_Roundness = roundness;
     p->m_Thickness = 0.f;
     p->m_Shape = shape;
     p->m_Fillmode = fill_solid;
-    p->m_Operator = op;
     p->m_Color = color;
     p->m_AABB = aabb_invalid();
     p->m_NumArcs = 0;
@@ -83,11 +77,6 @@ bool primitive_test_mouse_cursor(struct primitive const* p, vec2 mouse_position,
                 break;
             }
         case shape_spline : return true;
-        case shape_uneven_capsule :
-            {
-                result = point_in_uneven_capsule(p->m_Points[0], p->m_Points[1], p->m_Roundness, p->m_Radius, mouse_position);
-                break;
-            }
         case shape_trapezoid:
             {
                 result = point_in_trapezoid(p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Radius, mouse_position);
@@ -161,11 +150,6 @@ void primitive_update_aabb(struct primitive* p)
         aabb_grow(&p->m_AABB, vec2_splat(p->m_Thickness * .5f));
         break;
     }
-    case shape_uneven_capsule :
-    {
-        p->m_AABB = aabb_from_capsule(p->m_Points[0], p->m_Points[1], float_max(p->m_Roundness, p->m_Radius));
-        break;
-    }
     case shape_trapezoid :
     {
         p->m_AABB = aabb_from_trapezoid(p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Radius);
@@ -234,15 +218,6 @@ int primitive_property_grid(struct primitive* p, struct mu_Context* gui_context)
             mu_text(gui_context, format("%d", p->m_NumArcs));
             break;
         }
-    case shape_uneven_capsule:
-        {
-            mu_text(gui_context, "uneven capsule");
-            mu_label(gui_context, "radius 1");
-            res |= mu_slider_ex(gui_context, &p->m_Roundness, 0.f, 400.f, 1.f, "%3.0f", 0);
-            mu_label(gui_context, "radius 2");
-            res |= mu_slider_ex(gui_context, &p->m_Radius, 0.f, 400.f, 1.f, "%3.0f", 0);
-            break;
-        }
     case shape_trapezoid:
         {
             mu_text(gui_context, "trapezoid");
@@ -264,13 +239,6 @@ int primitive_property_grid(struct primitive* p, struct mu_Context* gui_context)
     mu_layout_row(gui_context, 2, (int[]) { 100, -1 }, 0);
     mu_label(gui_context, "thickness");
     res |= mu_slider_ex(gui_context, &p->m_Thickness, 0.f, primitive_max_thickness, 0.1f, "%3.2f", 0);
-
-    if (p->m_Shape != shape_spline)
-    {
-        _Static_assert(sizeof(p->m_Operator) == sizeof(int), "operator enum must have a int size");
-        mu_label(gui_context, "operation");
-        res |= mu_combo_box(gui_context, &g_SDFOperationComboBox, (int*)&p->m_Operator, op_last, g_sdf_op_names);
-    }
 
     mu_layout_row(gui_context, 2, (int[]) { 100, -1 }, 0);
 
@@ -302,13 +270,6 @@ int primitive_contextual_property_grid(struct primitive* p, struct mu_Context* g
     int fillmode = (int)p->m_Fillmode;
     int res = mu_combo_button(gui_context, "fill", fill_last, g_sdf_fillmode_names, &fillmode);
     p->m_Fillmode = (enum primitive_fillmode) fillmode;
-
-    if (p->m_Shape != shape_spline)
-    {
-        int operator = (int)p->m_Operator;
-        res |= mu_combo_button(gui_context, "op", op_last, g_sdf_op_names, &operator);
-        p->m_Operator = (enum sdf_operator) operator;
-    }
     return res;
 }
 
@@ -327,7 +288,8 @@ void primitive_deserialize(struct primitive* p, serializer_context* context, uin
             serializer_read_struct(context, p->m_Shape);
             bool filled = serializer_read_uint8_t(context);
             p->m_Fillmode = filled ? fill_solid : fill_solid;
-            serializer_read_struct(context, p->m_Operator);
+            uint32_t dummy;
+            serializer_read_struct(context, dummy);
             serializer_read_struct(context, p->m_Color);
         }
         else if (minor >= 1)
@@ -358,13 +320,20 @@ void primitive_deserialize(struct primitive* p, serializer_context* context, uin
             {
                 bool filled = serializer_read_uint8_t(context);
                 p->m_Fillmode = filled ? fill_solid : fill_solid;
-                serializer_read_struct(context, p->m_Operator);
+                uint32_t dummy;
+                serializer_read_struct(context, dummy);
+                serializer_read_struct(context, p->m_Color);
+            }
+            else if (minor < 8)
+            {
+                serializer_read_struct(context, p->m_Fillmode);
+                uint32_t dummy;
+                serializer_read_struct(context, dummy);
                 serializer_read_struct(context, p->m_Color);
             }
             else
             {
                 serializer_read_struct(context, p->m_Fillmode);
-                serializer_read_struct(context, p->m_Operator);
                 serializer_read_struct(context, p->m_Color);
             }
             p->m_NumArcs = (p->m_Shape == shape_spline) ? 6 : 0;
@@ -389,7 +358,6 @@ void primitive_serialize(struct primitive const* p, serializer_context* context)
 
     serializer_write_float(context, p->m_Thickness);
     serializer_write_struct(context, p->m_Fillmode);
-    serializer_write_struct(context, p->m_Operator);
     serializer_write_struct(context, p->m_Color);
 }
 
@@ -479,43 +447,43 @@ void primitive_expand(struct primitive* p, const aabb* box)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void primitive_draw(struct primitive* p, struct renderer* gfx_context, float roundness, draw_color color, enum sdf_operator op)
+void primitive_draw(struct primitive* p, struct renderer* gfx_context, float roundness, draw_color color)
 {
     switch(p->m_Shape)
     {
     case shape_triangle:
     {
-        renderer_draw_triangle(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Points[2], roundness, p->m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_triangle(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Points[2], roundness, p->m_Thickness, p->m_Fillmode, color);
         break;
     }
 
     case shape_disc:
     {
-        renderer_draw_disc(gfx_context, p->m_Points[0], p->m_Roundness, p-> m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_disc(gfx_context, p->m_Points[0], p->m_Roundness, p-> m_Thickness, p->m_Fillmode, color);
         break;
     }
 
     case shape_oriented_ellipse:
     {
-        renderer_draw_ellipse(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_ellipse(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Thickness, p->m_Fillmode, color);
         break;
     }
 
     case shape_oriented_box:
     {
-        renderer_draw_orientedbox(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Width, roundness, p->m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_orientedbox(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Width, roundness, p->m_Thickness, p->m_Fillmode, color);
         break;
     }
 
     case shape_pie:
     {
-        renderer_draw_pie(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Aperture, p->m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_pie(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Aperture, p->m_Thickness, p->m_Fillmode, color);
         break;
     }
 
     case shape_arc:
     {
-        renderer_draw_arc(gfx_context, p->m_Center, p->m_Direction, p->m_Aperture, p->m_Radius, p->m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_arc(gfx_context, p->m_Center, p->m_Direction, p->m_Aperture, p->m_Radius, p->m_Thickness, p->m_Fillmode, color);
         break;
     }
 
@@ -524,22 +492,16 @@ void primitive_draw(struct primitive* p, struct renderer* gfx_context, float rou
         for(uint32_t i=0; i<p->m_NumArcs; ++i)
         {
             if (p->m_Arcs[i].radius > 0.f)
-                renderer_draw_arc(gfx_context, p->m_Arcs[i].center, p->m_Arcs[i].direction, p->m_Arcs[i].aperture, p->m_Arcs[i].radius, p->m_Thickness, p->m_Fillmode, color, op_add);
+                renderer_draw_arc(gfx_context, p->m_Arcs[i].center, p->m_Arcs[i].direction, p->m_Arcs[i].aperture, p->m_Arcs[i].radius, p->m_Thickness, p->m_Fillmode, color);
             else
-                renderer_draw_line(gfx_context, p->m_Arcs[i].center, p->m_Arcs[i].direction, p->m_Thickness, color, op_add);
+                renderer_draw_line(gfx_context, p->m_Arcs[i].center, p->m_Arcs[i].direction, p->m_Thickness, color);
         }
-        break;
-    }
-
-    case shape_uneven_capsule:
-    {
-        renderer_draw_unevencapsule(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Roundness, p->m_Radius, p->m_Thickness, p->m_Fillmode, color, op);
         break;
     }
 
     case shape_trapezoid:
     {
-        renderer_draw_trapezoid(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Radius, roundness, p->m_Thickness, p->m_Fillmode, color, op);
+        renderer_draw_trapezoid(gfx_context, p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Radius, roundness, p->m_Thickness, p->m_Fillmode, color);
         break;
     }
 
@@ -557,19 +519,19 @@ void primitive_draw_aabb(struct primitive* p, struct renderer* gfx_context, draw
 //----------------------------------------------------------------------------------------------------------------------------
 void primitive_draw_selected(struct primitive* p, struct renderer* gfx_context, draw_color color)
 {
-    renderer_begin_combination(gfx_context, 1.f);
-    primitive_draw(p, gfx_context, 0.f, color, op_add);
-    renderer_end_combination(gfx_context, false);
+    renderer_begin_combination(gfx_context, 1.f, false);
+    primitive_draw(p, gfx_context, 0.f, color);
+    renderer_end_combination(gfx_context);
 
     for(uint32_t i=0; i<primitive_get_num_points(p->m_Shape); ++i)
-        renderer_draw_disc(gfx_context, p->m_Points[i], primitive_point_radius, -1.f, fill_solid, point_color, op_add);
+        renderer_draw_disc(gfx_context, p->m_Points[i], primitive_point_radius, -1.f, fill_solid, point_color);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
 void primitive_draw_alpha(struct primitive* p, struct renderer* gfx_context, float alpha)
 {
     draw_color color = draw_color_from_float(p->m_Color.red, p->m_Color.green, p->m_Color.blue, alpha);
-    primitive_draw(p, gfx_context, p->m_Roundness, color, p->m_Operator);
+    primitive_draw(p, gfx_context, p->m_Roundness, color);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -579,13 +541,13 @@ void primitive_draw_spline(struct renderer* gfx_context, const vec2* points, uin
     uint32_t num_arcs;
     num_arcs = biarc_spline(points, num_points, arcs);
 
-    renderer_begin_combination(gfx_context, 1.f);
+    renderer_begin_combination(gfx_context, 1.f, false);
     for(uint32_t i=0; i<num_arcs; ++i)
         if (arcs[i].radius>0.f)
-            renderer_draw_arc(gfx_context, arcs[i].center, arcs[i].direction, arcs[i].aperture, arcs[i].radius, thickness, fill_solid,color, op_add);
+            renderer_draw_arc(gfx_context, arcs[i].center, arcs[i].direction, arcs[i].aperture, arcs[i].radius, thickness, fill_solid, color);
         else
-            renderer_draw_line(gfx_context, arcs[i].center, arcs[i].direction, thickness, color, op_add);
+            renderer_draw_line(gfx_context, arcs[i].center, arcs[i].direction, thickness, color);
 
-    renderer_end_combination(gfx_context, false);
+    renderer_end_combination(gfx_context);
 }
 

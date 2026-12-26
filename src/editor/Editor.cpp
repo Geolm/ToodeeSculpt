@@ -4,22 +4,21 @@
 #include "../system/format.h"
 #include "../system/palettes.h"
 #include "../system/nfd.h"
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
+#include "../../third_party/sokol_app.h"
 #include "Editor.h"
 #include "tds.h"
 
 #define UNUSED_VARIABLE(a) (void)(a)
 
 //----------------------------------------------------------------------------------------------------------------------------
-void Editor::Init(struct GLFWwindow* window, aabb zone, const char* folder_path)
+void Editor::Init(aabb zone, const char* folder_path)
 {
     m_ExternalZone = m_Zone = zone;
     aabb_grow(&m_ExternalZone, vec2_splat(4.f));
     m_PopupHalfSize = (vec2) {250.f, 50.f};
     m_PopupCoord = vec2_sub(aabb_get_center(&m_Zone), m_PopupHalfSize);
     m_pUndoContext = undo_init(1<<18, 1<<8);
-    m_PrimitiveEditor.Init(window, zone, m_pUndoContext);
+    m_PrimitiveEditor.Init(zone, m_pUndoContext);
     m_MenuBarState = MenuBar_None;
     m_SnapToGrid = 0;
     m_ShowGrid = 0;
@@ -31,27 +30,28 @@ void Editor::Init(struct GLFWwindow* window, aabb zone, const char* folder_path)
     m_LogLevel = 0;
     m_LogLevelCombo = 0;
     m_WindowDebugOpen = 0;
-    m_Window = window;
     m_pActiveEditor = &m_PrimitiveEditor;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void Editor::OnKeyEvent(int key, int scancode, int action, int mods)
+void Editor::OnKeyEvent(int key, int action, uint32_t mods)
 {
-    UNUSED_VARIABLE(scancode);
-    if (key == GLFW_KEY_Z && action == GLFW_PRESS && mods&GLFW_MOD_SUPER)
+    if (action != 1 || !(mods & SAPP_MODIFIER_SUPER))
+        return;
+
+    if (key == SAPP_KEYCODE_Z)
         Undo();
-    
-    if (key == GLFW_KEY_BACKSPACE && action == GLFW_PRESS && mods&GLFW_MOD_SUPER)
+
+    if (key == SAPP_KEYCODE_BACKSPACE)
         Delete();
 
-    if (key == GLFW_KEY_C && action == GLFW_PRESS && mods&GLFW_MOD_SUPER)
+    if (key == SAPP_KEYCODE_C)
         Copy();
 
-    if (key == GLFW_KEY_V && action == GLFW_PRESS && mods&GLFW_MOD_SUPER)
+    if (key == SAPP_KEYCODE_V)
         Paste();
 
-    if (key == GLFW_KEY_G && action == GLFW_PRESS && mods&GLFW_MOD_SUPER)
+    if (key == SAPP_KEYCODE_G)
         m_ShowGrid = !m_ShowGrid;
 }
 
@@ -67,7 +67,7 @@ void Editor::OnMouseMove(vec2 pos)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void Editor::OnMouseButton(int button, int action, int mods)
+void Editor::OnMouseButton(int button, int action, uint32_t mods)
 {
     if (!m_PopupOpen)
         m_pActiveEditor->OnMouseButton(button, action, mods);
@@ -78,8 +78,8 @@ void Editor::Draw(struct renderer* gfx_context)
 {
     if (!m_CullingDebug)
     {
-        renderer_draw_aabb(gfx_context, m_ExternalZone, draw_color(0, 0, 0, 0xff));
-        renderer_draw_aabb(gfx_context, m_Zone, draw_color(0xffffffff));
+        renderer_draw_aabb(gfx_context, m_ExternalZone, draw_color_rgba(0, 0, 0, 255));
+        renderer_draw_aabb(gfx_context, m_Zone, 0xffffffffu);
         renderer_set_culling_debug(gfx_context, false);
     }
     else
@@ -90,10 +90,10 @@ void Editor::Draw(struct renderer* gfx_context)
         vec2 step = vec2_scale(m_Zone.max - m_Zone.min, 1.f / m_GridSubdivision);
         
         for(float x = m_Zone.min.x; x<m_Zone.max.x; x += step.x)
-            renderer_draw_box(gfx_context, x, m_Zone.min.y, x+1, m_Zone.max.y, draw_color(na16_light_grey, 128));
+            renderer_draw_box(gfx_context, x, m_Zone.min.y, x+1, m_Zone.max.y, draw_color_with_alpha(na16_light_grey, 128));
 
         for(float y = m_Zone.min.y; y<m_Zone.max.y; y += step.y)
-            renderer_draw_box(gfx_context, m_Zone.min.x, y, m_Zone.max.x, y+1, draw_color(na16_light_grey, 128));
+            renderer_draw_box(gfx_context, m_Zone.min.x, y, m_Zone.max.x, y+1, draw_color_with_alpha(na16_light_grey, 128));
     }
 
     m_pActiveEditor->Draw(gfx_context);

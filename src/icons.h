@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include "system/aabb.h"
-#include "shaders/common.h"
+#include "renderer/renderer.h"
 
 enum icon_type
 {
@@ -18,7 +18,6 @@ enum icon_type
     ICON_PIE,
     ICON_ARC,
     ICON_SPLINE,
-    ICON_CAPSULE,
     ICON_SCALE,
     ICON_ROTATE,
     ICON_LAYERUP,
