@@ -4,6 +4,13 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "../../third_party/onedraw/onedraw.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+#include "../../third_party/vmem.h"
+#ifdef __cplusplus
+}
+#endif
 #include "../system/aabb.h"
 #include "../system/vec2.h"
 
@@ -47,7 +54,7 @@ struct mu_Context;
 extern "C" {
 #endif
 
-struct renderer* renderer_init(void* device, uint32_t framebuffer_width, uint32_t framebuffer_height);
+struct renderer* renderer_init(struct linear_allocator* alloc, void* device, uint32_t framebuffer_width, uint32_t framebuffer_height);
 void renderer_resize(struct renderer* r, uint32_t framebuffer_width, uint32_t framebuffer_height);
 vec2 renderer_framebuffer_to_canvas(struct renderer* r, vec2 framebuffer_pos);
 void renderer_begin_frame(struct renderer* r);
@@ -66,18 +73,24 @@ void renderer_begin_combination(struct renderer* r, float smooth_value, bool out
 void renderer_end_combination(struct renderer* r);
 
 void renderer_draw_disc(struct renderer* r, vec2 center, float radius, float thickness, enum primitive_fillmode fillmode, draw_color color);
-void renderer_draw_orientedbox(struct renderer* r, vec2 p0, vec2 p1, float width, float roundness, float thickness, enum primitive_fillmode fillmode, draw_color color);
+void renderer_draw_orientedbox(struct renderer* r, vec2 p0, vec2 p1, float width, float roundness, float thickness,
+                              enum primitive_fillmode fillmode, draw_color color);
 void renderer_draw_line(struct renderer* r, vec2 p0, vec2 p1, float width, draw_color color);
 void renderer_draw_arrow(struct renderer* r, vec2 p0, vec2 p1, float width, draw_color color);
 void renderer_draw_arrow_solid(struct renderer* r, vec2 p0, vec2 p1, float width, draw_color color);
 void renderer_draw_doublearrow(struct renderer* r, vec2 p0, vec2 p1, float width, draw_color color);
 void renderer_draw_doublearrow_solid(struct renderer* r, vec2 p0, vec2 p1, float width, draw_color color);
-void renderer_draw_ellipse(struct renderer* r, vec2 p0, vec2 p1, float width, float thickness, enum primitive_fillmode fillmode, draw_color color);
-void renderer_draw_triangle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2, float roundness, float thickness, enum primitive_fillmode fillmode, draw_color color);
+void renderer_draw_ellipse(struct renderer* r, vec2 p0, vec2 p1, float width, float thickness,
+                           enum primitive_fillmode fillmode, draw_color color);
+void renderer_draw_triangle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2, float roundness, float thickness,
+                            enum primitive_fillmode fillmode, draw_color color);
 void renderer_draw_pie(struct renderer* r, vec2 center, vec2 point, float aperture, float thickness, enum primitive_fillmode fillmode, draw_color color);
-void renderer_draw_arc(struct renderer* r, vec2 center, vec2 direction, float aperture, float radius, float thickness, enum primitive_fillmode fillmode, draw_color color);
-void renderer_draw_arc_from_circle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2, float thickness, enum primitive_fillmode fillmode, draw_color color);
-void renderer_draw_trapezoid(struct renderer* r, vec2 p0, vec2 p1, float radius0, float radius1, float roundness, float thickness, enum primitive_fillmode fillmode, draw_color color);
+void renderer_draw_arc(struct renderer* r, vec2 center, vec2 direction, float aperture, float radius, float thickness,
+                       enum primitive_fillmode fillmode, draw_color color);
+void renderer_draw_arc_from_circle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2, float thickness,
+                                   enum primitive_fillmode fillmode, draw_color color);
+void renderer_draw_trapezoid(struct renderer* r, vec2 p0, vec2 p1, float radius0, float radius1, float roundness,
+                             float thickness, enum primitive_fillmode fillmode, draw_color color);
 void renderer_draw_box(struct renderer* r, float x0, float y0, float x1, float y1, draw_color color);
 void renderer_draw_aabb(struct renderer* r, aabb box, draw_color color);
 void renderer_draw_text(struct renderer* r, float x, float y, const char* text, draw_color color);

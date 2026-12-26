@@ -5,6 +5,13 @@ class Editor;
 struct renderer;
 
 #include "system/vec2.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+#include "../third_party/vmem.h"
+#ifdef __cplusplus
+}
+#endif
 
 class App
 {
@@ -28,6 +35,7 @@ private:
     void DrawGui();
 
 private:
+    struct linear_allocator m_RendererAlloc;
     renderer* m_pRenderer {nullptr};
     mu_Context* m_pGuiContext {nullptr};
     vec2 m_MousePos;

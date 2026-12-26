@@ -4,13 +4,11 @@
 #include "../system/arc.h"
 #include "../system/log.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 struct renderer
 {
     struct onedraw* od {nullptr};
-    void* buffer {nullptr};
     uint32_t framebuffer_width {0};
     uint32_t framebuffer_height {0};
     float canvas_height {RENDERER_CANVAS_HEIGHT};
@@ -21,30 +19,28 @@ struct renderer
     float clip_max_y {0.f};
 };
 
+//-----------------------------------------------------------------------------------------------------------------------------
 static void renderer_log(const char* string)
 {
     log_error("%s", string);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-struct renderer* renderer_init(void* device, uint32_t framebuffer_width, uint32_t framebuffer_height)
+struct renderer* renderer_init(struct linear_allocator* alloc, void* device, uint32_t framebuffer_width, uint32_t framebuffer_height)
 {
-    renderer* r = (renderer*) malloc(sizeof(renderer));
+    renderer* r = (renderer*) linear_alloc(alloc, sizeof(renderer));
     if (r == nullptr)
         return nullptr;
 
     memset(r, 0, sizeof(*r));
 
-    r->buffer = malloc(od_min_memory_size());
-    if (r->buffer == nullptr)
-    {
-        free(r);
+    void* buffer = linear_alloc(alloc, od_min_memory_size());
+    if (buffer == nullptr)
         return nullptr;
-    }
 
     onedraw_def def =
     {
-        .preallocated_buffer = r->buffer,
+        .preallocated_buffer = buffer,
         .metal_device = device,
         .viewport_width = (uint32_t)RENDERER_CANVAS_WIDTH,
         .viewport_height = (uint32_t)RENDERER_CANVAS_HEIGHT,
@@ -54,11 +50,7 @@ struct renderer* renderer_init(void* device, uint32_t framebuffer_width, uint32_
 
     r->od = od_init(&def);
     if (r->od == nullptr)
-    {
-        free(r->buffer);
-        free(r);
         return nullptr;
-    }
 
     od_set_canvas(r->od, 0.f, 0.f, RENDERER_CANVAS_WIDTH, RENDERER_CANVAS_HEIGHT);
     renderer_resize(r, framebuffer_width, framebuffer_height);
@@ -135,8 +127,6 @@ void renderer_terminate(struct renderer* r)
 {
     if (r->od != nullptr)
         od_terminate(r->od);
-    free(r->buffer);
-    free(r);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -210,7 +200,8 @@ void renderer_draw_disc(struct renderer* r, vec2 center, float radius, float thi
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void renderer_draw_orientedbox(struct renderer* r, vec2 p0, vec2 p1, float width, float roundness, float thickness, enum primitive_fillmode fillmode, draw_color color)
+void renderer_draw_orientedbox(struct renderer* r, vec2 p0, vec2 p1, float width, float roundness, float thickness,
+                              enum primitive_fillmode fillmode, draw_color color)
 {
     if (fillmode == fill_hollow)
         od_draw_oriented_rect(r->od, p0.x, p0.y, p1.x, p1.y, width, roundness, thickness, color);
@@ -335,7 +326,8 @@ void renderer_draw_pie(struct renderer* r, vec2 center, vec2 point, float apertu
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void renderer_draw_arc(struct renderer* r, vec2 center, vec2 direction, float aperture, float radius, float thickness, enum primitive_fillmode fillmode, draw_color color)
+void renderer_draw_arc(struct renderer* r, vec2 center, vec2 direction, float aperture, float radius, float thickness,
+                       enum primitive_fillmode fillmode, draw_color color)
 {
     (void) fillmode;
     od_draw_arc(r->od, center.x, center.y, direction.x, direction.y, aperture, radius, thickness, color);
@@ -358,7 +350,8 @@ void renderer_draw_arc_from_circle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void renderer_draw_trapezoid(struct renderer* r, vec2 p0, vec2 p1, float radius0, float radius1, float roundness, float thickness, enum primitive_fillmode fillmode, draw_color color)
+void renderer_draw_trapezoid(struct renderer* r, vec2 p0, vec2 p1, float radius0, float radius1, float roundness,
+                             float thickness, enum primitive_fillmode fillmode, draw_color color)
 {
     if (vec2_similar(p0, p1, vec2_relative_epsilon(vec2_max(p0, p1), 0.001f)))
         return;

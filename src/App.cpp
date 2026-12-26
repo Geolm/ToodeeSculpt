@@ -16,6 +16,20 @@
 #define UNUSED_VARIABLE(a) (void)(a)
 
 static inline draw_color from_mu_color(mu_Color color) {return draw_color_rgba(color.r, color.g, color.b, color.a);}
+static int gui_text_width(mu_Font font, const char *text, int len)
+{
+    UNUSED_VARIABLE(font);
+    if (len == -1)
+        len = (int)strlen(text);
+    return len * 15;
+}
+
+static int gui_text_height(mu_Font font)
+{
+    UNUSED_VARIABLE(font);
+    return 22;
+}
+
 static inline mu_Color to_mu_color(uint32_t packed_color) 
 {
     mu_Color result;
@@ -29,7 +43,18 @@ static inline mu_Color to_mu_color(uint32_t packed_color)
 //----------------------------------------------------------------------------------------------------------------------------
 void App::Init(void* device, uint32_t framebuffer_width, uint32_t framebuffer_height)
 {
-    m_pRenderer = renderer_init(device, framebuffer_width, framebuffer_height);
+    if (!linear_init(&m_RendererAlloc, 256 * 1024))
+    {
+        log_fatal("failed to initialize the renderer allocator");
+        exit(EXIT_FAILURE);
+    }
+
+    m_pRenderer = renderer_init(&m_RendererAlloc, device, framebuffer_width, framebuffer_height);
+    if (m_pRenderer == nullptr)
+    {
+        log_fatal("failed to initialize the renderer");
+        exit(EXIT_FAILURE);
+    }
     InitGui();
 
     stm_setup();
@@ -59,15 +84,8 @@ void App::InitGui()
     m_pGuiContext = (mu_Context*) malloc(sizeof(mu_Context));
     mu_init(m_pGuiContext);
 
-    m_pGuiContext->text_width = [](mu_Font font, const char *text, int len)  -> int
-    {
-        UNUSED_VARIABLE(font);
-        if (len == -1)
-            len = (int)strlen(text);
-        return len * 15;
-    };
-
-    m_pGuiContext->text_height = [] (mu_Font font) -> int { UNUSED_VARIABLE(font); return 22; };
+    m_pGuiContext->text_width = gui_text_width;
+    m_pGuiContext->text_height = gui_text_height;
 
     hueshift_ramp_desc ramp = 
     {
@@ -284,6 +302,7 @@ void App::Terminate()
     m_pEditor->Terminate();
     delete m_pEditor;
     renderer_terminate(m_pRenderer);
+    linear_release(&m_RendererAlloc);
     free(m_pGuiContext);
     free(m_pFolderPath);
 }

@@ -53,7 +53,12 @@ add_executable(ToodeeSculpt
 ./src/system/sokol_time.c
 ./src/system/undo.c
 ./src/system/whereami.c
+./src/system/vmem.c
 ./third_party/onedraw/onedraw.cpp
+)
+
+add_executable(unit_tests
+./tests/unit_tests.c
 )
 
 add_custom_target(prebuild_step DEPENDS bin_output.txt)
