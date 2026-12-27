@@ -389,6 +389,12 @@ void renderer_draw_box(struct renderer* r, float x0, float y0, float x1, float y
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
+void renderer_draw_rounded_box(struct renderer* r, float x0, float y0, float x1, float y1, float radius, draw_color color)
+{
+    od_draw_box(r->od, x0, y0, x1, y1, radius, color);
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
 void renderer_draw_aabb(struct renderer* r, aabb box, draw_color color)
 {
     renderer_draw_box(r, box.min.x, box.min.y, box.max.x, box.max.y, color);
@@ -398,4 +404,28 @@ void renderer_draw_aabb(struct renderer* r, aabb box, draw_color color)
 void renderer_draw_text(struct renderer* r, float x, float y, const char* text, draw_color color)
 {
     od_draw_text(r->od, x, y, text, od_font_regular, RENDERER_FONT_SIZE, color);
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+vec2 renderer_canvas_size(struct renderer* r)
+{
+    return (vec2) { (float)RENDERER_CANVAS_WIDTH, r->canvas_height };
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+float renderer_text_width_view(struct renderer* r, const char* text, size_t length, enum od_font font, float size)
+{
+    return od_string_view_width(r->od, text, length, font, size);
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+float renderer_text_line_height(struct renderer* r, enum od_font font, float size)
+{
+    return od_text_line_height(r->od, font, size);
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void renderer_draw_text_view(struct renderer* r, float x, float y, const char* text, size_t length, enum od_font font, float size, draw_color color)
+{
+    od_draw_string_view(r->od, x, y, text, length, font, size, color);
 }

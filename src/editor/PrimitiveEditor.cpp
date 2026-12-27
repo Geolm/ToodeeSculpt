@@ -757,6 +757,62 @@ void PrimitiveEditor::SetState(enum state new_state)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
+void PrimitiveEditor::StartNewShape(primitive_shape shape)
+{
+    if (GetState() == state::IDLE)
+    {
+        m_PrimitiveShape = shape;
+        SetState(state::ADDING_POINTS);
+    }
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void PrimitiveEditor::StartScale()
+{
+    if (GetState() == state::IDLE && SelectedPrimitiveValid())
+    {
+        m_Reference = plist_get(m_SelectedPrimitiveIndex)->m_AABB.max;
+        SetState(state::SCALING_PRIMITIVE);
+    }
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void PrimitiveEditor::StartRotate()
+{
+    if (GetState() == state::IDLE && SelectedPrimitiveValid())
+    {
+        SetState(state::ROTATING_PRIMITIVE);
+        m_Reference = primitive_compute_center(&m_CopiedPrimitive);
+    }
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void PrimitiveEditor::MoveLayerUp()
+{
+    if (GetState() == state::IDLE && SelectedPrimitiveValid())
+    {
+        primitive temp = *plist_get(m_SelectedPrimitiveIndex);
+        plist_erase(m_SelectedPrimitiveIndex);
+        plist_push(&temp);
+        SetSelectedPrimitive(plist_last());
+        UndoSnapshot();
+    }
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void PrimitiveEditor::MoveLayerDown()
+{
+    if (GetState() == state::IDLE && SelectedPrimitiveValid())
+    {
+        primitive temp = *plist_get(m_SelectedPrimitiveIndex);
+        plist_erase(m_SelectedPrimitiveIndex);
+        plist_insert(0, &temp);
+        SetSelectedPrimitive(0);
+        UndoSnapshot();
+    }
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
 void PrimitiveEditor::Terminate()
 {
     palette_free(&primitive_palette);

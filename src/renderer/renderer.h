@@ -92,8 +92,13 @@ void renderer_draw_arc_from_circle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2
 void renderer_draw_trapezoid(struct renderer* r, vec2 p0, vec2 p1, float radius0, float radius1, float roundness,
                              float thickness, enum primitive_fillmode fillmode, draw_color color);
 void renderer_draw_box(struct renderer* r, float x0, float y0, float x1, float y1, draw_color color);
+void renderer_draw_rounded_box(struct renderer* r, float x0, float y0, float x1, float y1, float radius, draw_color color);
 void renderer_draw_aabb(struct renderer* r, aabb box, draw_color color);
 void renderer_draw_text(struct renderer* r, float x, float y, const char* text, draw_color color);
+vec2 renderer_canvas_size(struct renderer* r);
+float renderer_text_width_view(struct renderer* r, const char* text, size_t length, enum od_font font, float size);
+float renderer_text_line_height(struct renderer* r, enum od_font font, float size);
+void renderer_draw_text_view(struct renderer* r, float x, float y, const char* text, size_t length, enum od_font font, float size, draw_color color);
 
 #ifdef __cplusplus
 }

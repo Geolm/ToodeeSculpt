@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 if(CMAKE_GENERATOR STREQUAL "Xcode")
     set(CMAKE_MACOSX_BUNDLE TRUE)
 endif()
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_DEBUG_FLAGS "-g -O0")
 set(CMAKE_RELEASE_FLAGS "-O3 -DNDEBUG -Wall -Wextra -Wno-missing-braces")
@@ -41,6 +41,9 @@ add_executable(ToodeeSculpt
 ./src/editor/primitive_list.c
 ./src/editor/PrimitiveEditor.cpp
 ./src/renderer/Renderer.cpp
+./src/ui/ui.c
+./src/ui/ui_draw.c
+./src/ui/ui_chrome.cpp
 ./src/system/arc.c
 ./src/system/biarc.c
 ./src/system/color.c
@@ -59,6 +62,9 @@ add_executable(ToodeeSculpt
 
 add_executable(unit_tests
 ./tests/unit_tests.c
+./src/ui/ui.c
+./src/system/vmem.c
+./src/system/log.c
 )
 
 add_custom_target(prebuild_step DEPENDS bin_output.txt)

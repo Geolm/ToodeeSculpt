@@ -52,6 +52,20 @@ public:
     void SetGridSubdivision(float f) {m_GridSubdivision = f;}
     void SetAABBDebug(bool flag) {m_AABBDebug = flag;}
 
+    float GetSmoothBlend() const {return m_SmoothBlend;}
+    void SetSmoothBlend(float value) {m_SmoothBlend = value;}
+    float GetAlphaValue() const {return m_AlphaValue;}
+    void SetAlphaValue(float value) {m_AlphaValue = value;}
+    bool GetGlobalOutline() const {return m_GlobalOutline != 0;}
+    void SetGlobalOutline(bool enabled) {m_GlobalOutline = enabled ? 1 : 0;}
+    bool IsIdle() const {return GetState() == state::IDLE;}
+    bool HasSelection() const {return SelectedPrimitiveValid();}
+    void StartNewShape(primitive_shape shape);
+    void StartScale();
+    void StartRotate();
+    void MoveLayerUp();
+    void MoveLayerDown();
+
 private:
     enum state
     {
@@ -73,7 +87,7 @@ private:
     void SetState(enum state new_state);
     enum state GetState() const {return m_CurrentState;}
     bool SelectPrimitive();
-    inline bool SelectedPrimitiveValid() {return m_SelectedPrimitiveIndex < plist_size();}
+    inline bool SelectedPrimitiveValid() const {return m_SelectedPrimitiveIndex < plist_size();}
     inline bool SetSelectedPrimitive(uint32_t index);
 
 private:

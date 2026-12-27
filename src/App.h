@@ -1,6 +1,6 @@
 #pragma once
 
-struct mu_Context;
+struct ui_context;
 class Editor;
 struct renderer;
 
@@ -30,15 +30,17 @@ public:
     struct renderer* GetRenderer() { return m_pRenderer; }
 
 private:
-    void InitGui();
+    void InitUi();
     void RetrieveFolderPath();
-    void DrawGui();
 
 private:
     struct linear_allocator m_RendererAlloc;
+    struct linear_allocator m_UiAlloc;
     renderer* m_pRenderer {nullptr};
-    mu_Context* m_pGuiContext {nullptr};
-    vec2 m_MousePos;
+    ui_context* m_pUiContext {nullptr};
+    vec2 m_MousePos {0.f, 0.f};
+    bool m_MouseDown {false};
+    vec2 m_ScrollDelta {0.f, 0.f};
     uint64_t m_StartTime;
     uint64_t m_LastTime;
     float m_Time;

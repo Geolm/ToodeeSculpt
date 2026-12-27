@@ -28,6 +28,21 @@ public:
 
     bool IsDebugWindowOpen() const {return m_WindowDebugOpen == 1;}
 
+    float GetSmoothBlend() const {return m_PrimitiveEditor.GetSmoothBlend();}
+    void SetSmoothBlend(float value) {m_PrimitiveEditor.SetSmoothBlend(value);}
+    float GetAlphaValue() const {return m_PrimitiveEditor.GetAlphaValue();}
+    void SetAlphaValue(float value) {m_PrimitiveEditor.SetAlphaValue(value);}
+    bool GetGlobalOutline() const {return m_PrimitiveEditor.GetGlobalOutline();}
+    void SetGlobalOutline(bool enabled) {m_PrimitiveEditor.SetGlobalOutline(enabled);}
+    void CommitScene() {m_PrimitiveEditor.UndoSnapshot();}
+    bool IsIdle() const {return m_PrimitiveEditor.IsIdle();}
+    bool HasSelection() const {return m_PrimitiveEditor.HasSelection();}
+    void StartNewShape(primitive_shape shape) {m_PrimitiveEditor.StartNewShape(shape);}
+    void StartScale() {m_PrimitiveEditor.StartScale();}
+    void StartRotate() {m_PrimitiveEditor.StartRotate();}
+    void MoveLayerUp() {m_PrimitiveEditor.MoveLayerUp();}
+    void MoveLayerDown() {m_PrimitiveEditor.MoveLayerDown();}
+
 private:
     enum MenuBarState
     {
