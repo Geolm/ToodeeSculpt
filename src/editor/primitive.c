@@ -1,4 +1,8 @@
+#define SV_IMPLEMENTATION
 #include "primitive.h"
+#include "primitive_list.h"
+#include <stdio.h>
+#include <string.h>
 #include "../system/point_in.h"
 #include "../system/arc.h"
 #include "../system/palettes.h"
@@ -20,6 +24,7 @@ void primitive_init(struct primitive* p, enum primitive_shape shape, color4f col
     p->m_Shape = shape;
     p->m_Fillmode = fill_solid;
     p->m_Color = color;
+    p->m_NameLength = 0;
     p->m_AABB = aabb_invalid();
     p->m_NumArcs = 0;
     p->m_Editmode = edit_nothing;
@@ -156,19 +161,56 @@ void primitive_update_aabb(struct primitive* p)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-const char* primitive_shape_name(enum primitive_shape shape)
+String_View primitive_shape_name(enum primitive_shape shape)
 {
     switch(shape)
     {
-    case shape_disc: return "disc";
-    case shape_oriented_box: return "box";
-    case shape_oriented_ellipse: return "ellipse";
-    case shape_pie: return "pie";
-    case shape_arc: return "arc";
-    case shape_triangle: return "triangle";
-    case shape_spline: return "spline";
-    case shape_trapezoid: return "trapezoid";
-    default: return "unknown";
+    case shape_disc: return SV("disc");
+    case shape_oriented_box: return SV("box");
+    case shape_oriented_ellipse: return SV("ellipse");
+    case shape_pie: return SV("pie");
+    case shape_arc: return SV("arc");
+    case shape_triangle: return SV("triangle");
+    case shape_spline: return SV("spline");
+    case shape_trapezoid: return SV("trapezoid");
+    default: return SV("unknown");
+    }
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+String_View primitive_name(struct primitive const* p)
+{
+    return sv_from_parts(p->m_Name, p->m_NameLength);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+void primitive_assign_unique_name(struct primitive* p)
+{
+    String_View shape = primitive_shape_name(p->m_Shape);
+    for (uint32_t suffix = 0;; ++suffix)
+    {
+        char buffer[PRIMITIVE_NAME_MAX];
+        int32_t length = snprintf(buffer, sizeof(buffer), "%.*s_%u", (int)shape.count, shape.data, suffix);
+        if (length < 0)
+            length = 0;
+        if ((size_t)length >= sizeof(buffer))
+            length = (int32_t)sizeof(buffer) - 1;
+        String_View candidate = sv_from_parts(buffer, (size_t)length);
+        bool taken = false;
+        for (uint32_t i = 0; i < plist_size(); ++i)
+        {
+            if (sv_eq(primitive_name(plist_get(i)), candidate))
+            {
+                taken = true;
+                break;
+            }
+        }
+        if (!taken)
+        {
+            memcpy(p->m_Name, candidate.data, candidate.count);
+            p->m_NameLength = (uint32_t)candidate.count;
+            return;
+        }
     }
 }
 
@@ -186,6 +228,7 @@ vec2 primitive_compute_center(struct primitive const* p)
 //----------------------------------------------------------------------------------------------------------------------------
 void primitive_deserialize(struct primitive* p, serializer_context* context, uint16_t major, uint16_t minor)
 {
+    p->m_NameLength = 0;
     if (major == 2)
     {
         if (minor == 0)
@@ -246,6 +289,14 @@ void primitive_deserialize(struct primitive* p, serializer_context* context, uin
                 serializer_read_struct(context, p->m_Fillmode);
                 serializer_read_struct(context, p->m_Color);
             }
+            if (minor >= 9)
+            {
+                uint32_t length = serializer_read_uint32_t(context);
+                if (length > PRIMITIVE_NAME_MAX)
+                    length = PRIMITIVE_NAME_MAX;
+                serializer_read_blob(context, p->m_Name, length);
+                p->m_NameLength = length;
+            }
             p->m_NumArcs = (p->m_Shape == shape_spline) ? 6 : 0;
         }
     }
@@ -269,6 +320,8 @@ void primitive_serialize(struct primitive const* p, serializer_context* context)
     serializer_write_float(context, p->m_Thickness);
     serializer_write_struct(context, p->m_Fillmode);
     serializer_write_struct(context, p->m_Color);
+    serializer_write_uint32_t(context, p->m_NameLength);
+    serializer_write_blob(context, p->m_Name, p->m_NameLength);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -437,14 +490,8 @@ void primitive_draw_selected(struct primitive* p, struct renderer* gfx_context, 
         renderer_draw_disc(gfx_context, p->m_Points[i], primitive_point_radius, -1.f, fill_solid, point_color);
 }
 
-//----------------------------------------------------------------------------------------------------------------------------
-void primitive_draw_alpha(struct primitive* p, struct renderer* gfx_context, float alpha)
-{
-    draw_color color = draw_color_from_float(p->m_Color.red, p->m_Color.green, p->m_Color.blue, alpha);
-    primitive_draw(p, gfx_context, p->m_Roundness, color);
-}
 
-//----------------------------------------------------------------------------------------------------------------------------
+//-----------------------------------------------------------------------------------------------------------------------------
 void primitive_draw_spline(struct renderer* gfx_context, const vec2* points, uint32_t num_points, float thickness, draw_color color)
 {
     struct arc arcs[primitive_max_arcs];

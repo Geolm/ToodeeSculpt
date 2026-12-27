@@ -47,7 +47,6 @@ void PrimitiveEditor::New()
     m_CurrentState = state::IDLE;
     m_CurrentPoint = 0;
     m_SmoothBlend = VEC2_SQR2;
-    m_AlphaValue = 1.f;
     SetSelectedPrimitive(INVALID_INDEX);
     primitive_set_invalid(&m_CopiedPrimitive);
     m_pGrabbedPoint = nullptr;
@@ -257,6 +256,7 @@ void PrimitiveEditor::OnMouseButton(int button, int action, uint32_t mods)
             new_primitive.m_Radius = m_SecondWidth;
 
         primitive_update_aabb(&new_primitive);
+        primitive_assign_unique_name(&new_primitive);
 
         plist_push(&new_primitive);
         SetState(state::IDLE);
@@ -312,7 +312,10 @@ void PrimitiveEditor::Draw(struct renderer* context)
     renderer_begin_combination(context, m_SmoothBlend, m_GlobalOutline != 0);
 
     for(uint32_t i=0; i<plist_size(); ++i)
-        primitive_draw_alpha(plist_get(i), context, m_AlphaValue);
+    {
+        primitive* p = plist_get(i);
+        primitive_draw(p, context, p->m_Roundness, draw_color_from_float(p->m_Color.red, p->m_Color.green, p->m_Color.blue, 1.f));
+    }
 
     renderer_end_combination(context);
 
@@ -437,6 +440,7 @@ void PrimitiveEditor::DuplicateSelected()
     if (SelectedPrimitiveValid())
     {
         primitive new_primitive = *plist_get(m_SelectedPrimitiveIndex);
+        primitive_assign_unique_name(&new_primitive);
         plist_push(&new_primitive);
         SetSelectedPrimitive(plist_last());
         log_debug("primitive duplicated");
@@ -446,7 +450,6 @@ void PrimitiveEditor::DuplicateSelected()
 //----------------------------------------------------------------------------------------------------------------------------
 void PrimitiveEditor::Serialize(serializer_context* context, bool normalization)
 {
-    serializer_write_float(context, m_AlphaValue);
     serializer_write_float(context, m_SmoothBlend);
     serializer_write_uint32_t(context, m_SelectedPrimitiveIndex);
     plist_serialize(context, normalization, &m_EditionZone);
@@ -456,7 +459,8 @@ void PrimitiveEditor::Serialize(serializer_context* context, bool normalization)
 //----------------------------------------------------------------------------------------------------------------------------
 void PrimitiveEditor::Deserialize(serializer_context* context, uint16_t major, uint16_t minor, bool normalization)
 {
-    m_AlphaValue = serializer_read_float(context);
+    if (minor < 9)
+        serializer_read_float(context); //skip global alpha, dropped in 2.009
     m_SmoothBlend = serializer_read_float(context);
     m_SelectedPrimitiveIndex = serializer_read_uint32_t(context);
 
@@ -533,6 +537,7 @@ void PrimitiveEditor::Paste()
         vec2 center = primitive_compute_center(&m_CopiedPrimitive);
         primitive_translate(&m_CopiedPrimitive, m_MousePosition - center);
         primitive_update_aabb(&m_CopiedPrimitive);
+        primitive_assign_unique_name(&m_CopiedPrimitive);
         plist_push(&m_CopiedPrimitive);
         SetSelectedPrimitive(plist_last());
         UndoSnapshot();

@@ -3,6 +3,10 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#ifdef __cplusplus
+#define SVDEF extern "C"
+#endif
+#include "../../third_party/sv.h"
 #include "primitive.h"
 
 #ifdef __cplusplus
@@ -12,8 +16,6 @@ extern "C" {
 // C view of the Editor, used by the Clay chrome. `editor` is an opaque Editor* owned by App.
 float editor_get_smooth_blend(void* editor);
 void editor_set_smooth_blend(void* editor, float value);
-float editor_get_alpha(void* editor);
-void editor_set_alpha(void* editor, float value);
 bool editor_get_global_outline(void* editor);
 void editor_set_global_outline(void* editor, bool enabled);
 void editor_commit_scene(void* editor);
@@ -45,8 +47,8 @@ bool editor_is_debug_section_open(void* editor);
 void editor_set_debug_section_open(void* editor, bool enabled);
 
 bool editor_is_popup_open(void* editor);
-const char* editor_get_popup_title(void* editor);
-const char* editor_get_popup_message(void* editor);
+String_View editor_get_popup_title(void* editor);
+String_View editor_get_popup_message(void* editor);
 void editor_dismiss_popup(void* editor);
 
 float editor_get_undo_buffer_usage(void* editor);

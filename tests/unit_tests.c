@@ -1,7 +1,11 @@
 #include "../third_party/greatest.h"
+#include <string.h>
 
+#include "../third_party/sv.h"
 #include "../src/renderer/renderer.h"
 #include "../src/editor/primitive.h"
+#include "../src/editor/primitive_list.h"
+#include "../src/system/serializer.h"
 #include "../src/ui/ui.h"
 #include "../src/ui/ui_internal.h"
 
@@ -107,9 +111,114 @@ SUITE(ui_suite)
     RUN_TEST(ui_pointer_edges_track_press_and_release);
 }
 
+static bool name_view_matches(String_View view, const char* expected)
+{
+    return sv_eq(view, sv_from_cstr(expected));
+}
+
+TEST primitive_shape_names(void)
+{
+    ASSERT(name_view_matches(primitive_shape_name(shape_disc), "disc"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_oriented_box), "box"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_oriented_ellipse), "ellipse"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_triangle), "triangle"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_pie), "pie"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_arc), "arc"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_spline), "spline"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_trapezoid), "trapezoid"));
+    ASSERT(name_view_matches(primitive_shape_name(shape_invalid), "unknown"));
+    PASS();
+}
+
+TEST primitive_unique_names_increment_per_shape(void)
+{
+    plist_init(16);
+    color4f color = { .red = 1.f, .green = 1.f, .blue = 1.f, .alpha = 1.f };
+
+    struct primitive first;
+    primitive_init(&first, shape_disc, color, 10.f, 0.f);
+    ASSERT(primitive_name(&first).count == 0);
+    primitive_assign_unique_name(&first);
+    ASSERT(name_view_matches(primitive_name(&first), "disc_0"));
+    plist_push(&first);
+
+    struct primitive second;
+    primitive_init(&second, shape_disc, color, 10.f, 0.f);
+    primitive_assign_unique_name(&second);
+    ASSERT(name_view_matches(primitive_name(&second), "disc_1"));
+    plist_push(&second);
+
+    struct primitive triangle;
+    primitive_init(&triangle, shape_triangle, color, 10.f, 0.f);
+    primitive_assign_unique_name(&triangle);
+    ASSERT(name_view_matches(primitive_name(&triangle), "triangle_0"));
+    plist_push(&triangle);
+
+    plist_terminate();
+    PASS();
+}
+
+TEST primitive_name_survives_serialize_round_trip(void)
+{
+    color4f color = { .red = 0.25f, .green = 0.5f, .blue = 0.75f, .alpha = 1.f };
+    struct primitive original;
+    primitive_init(&original, shape_triangle, color, 5.f, 0.f);
+    primitive_set_points(&original, 0, (vec2) { 0.f, 0.f });
+    primitive_set_points(&original, 1, (vec2) { 10.f, 0.f });
+    primitive_set_points(&original, 2, (vec2) { 0.f, 10.f });
+    original.m_NameLength = 10;
+    memcpy(original.m_Name, "triangle_9", 10);
+
+    uint8_t buffer[4096];
+    serializer_context serializer;
+    serializer_init(&serializer, buffer, sizeof(buffer));
+    primitive_serialize(&original, &serializer);
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+
+    struct primitive loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    serializer_init(&serializer, buffer, serializer_get_position(&serializer));
+    primitive_deserialize(&loaded, &serializer, 2, 9);
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+    ASSERT(name_view_matches(primitive_name(&loaded), "triangle_9"));
+    ASSERT_EQ(loaded.m_Shape, original.m_Shape);
+    ASSERT_EQ(loaded.m_NameLength, original.m_NameLength);
+    PASS();
+}
+
+TEST primitive_deserialize_without_name_stays_unnamed(void)
+{
+    color4f color = { .red = 1.f, .green = 1.f, .blue = 1.f, .alpha = 1.f };
+    struct primitive original;
+    primitive_init(&original, shape_disc, color, 10.f, 0.f);
+    primitive_set_points(&original, 0, (vec2) { 1.f, 2.f });
+
+    uint8_t buffer[4096];
+    serializer_context serializer;
+    serializer_init(&serializer, buffer, sizeof(buffer));
+    serializer_write_struct(&serializer, original.m_Shape);
+    serializer_write_blob(&serializer, original.m_Points, sizeof(vec2));
+    serializer_write_float(&serializer, original.m_Roundness);
+    serializer_write_float(&serializer, original.m_Thickness);
+    serializer_write_struct(&serializer, original.m_Fillmode);
+    serializer_write_struct(&serializer, original.m_Color);
+
+    struct primitive loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    serializer_init(&serializer, buffer, serializer_get_position(&serializer));
+    primitive_deserialize(&loaded, &serializer, 2, 8);
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+    ASSERT(primitive_name(&loaded).count == 0);
+    PASS();
+}
+
 SUITE(primitive_suite)
 {
     RUN_TEST(primitive_point_counts_match_shape);
+    RUN_TEST(primitive_shape_names);
+    RUN_TEST(primitive_unique_names_increment_per_shape);
+    RUN_TEST(primitive_name_survives_serialize_round_trip);
+    RUN_TEST(primitive_deserialize_without_name_stays_unnamed);
 }
 
 GREATEST_MAIN_DEFS();

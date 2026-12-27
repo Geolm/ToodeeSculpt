@@ -112,8 +112,16 @@ float Editor::GetUndoStatesUsage()
 //----------------------------------------------------------------------------------------------------------------------------
 void Editor::Popup(const char* title, const char* message)
 {
-    strncpy(m_PopupTitle, title, POPUP_STRING_LENGTH);
-    strncpy(m_PopupMessage, message, POPUP_STRING_LENGTH);
+    String_View title_view = sv_from_cstr(title);
+    String_View message_view = sv_from_cstr(message);
+    if (title_view.count > POPUP_STRING_LENGTH)
+        title_view.count = POPUP_STRING_LENGTH;
+    if (message_view.count > POPUP_STRING_LENGTH)
+        message_view.count = POPUP_STRING_LENGTH;
+    memcpy(m_PopupTitle, title_view.data, title_view.count);
+    m_PopupTitleLength = (uint32_t)title_view.count;
+    memcpy(m_PopupMessage, message_view.data, message_view.count);
+    m_PopupMessageLength = (uint32_t)message_view.count;
     log_info("%s : %s", title, message);
     m_PopupOpen = true;
 }
@@ -265,8 +273,6 @@ extern "C" {
 
 float editor_get_smooth_blend(void* editor) {return EDITOR_CAST->GetSmoothBlend();}
 void editor_set_smooth_blend(void* editor, float value) {EDITOR_CAST->SetSmoothBlend(value);}
-float editor_get_alpha(void* editor) {return EDITOR_CAST->GetAlphaValue();}
-void editor_set_alpha(void* editor, float value) {EDITOR_CAST->SetAlphaValue(value);}
 bool editor_get_global_outline(void* editor) {return EDITOR_CAST->GetGlobalOutline();}
 void editor_set_global_outline(void* editor, bool enabled) {EDITOR_CAST->SetGlobalOutline(enabled);}
 void editor_commit_scene(void* editor) {EDITOR_CAST->CommitScene();}
@@ -298,8 +304,8 @@ bool editor_is_debug_section_open(void* editor) {return EDITOR_CAST->IsDebugSect
 void editor_set_debug_section_open(void* editor, bool enabled) {EDITOR_CAST->SetDebugSectionOpen(enabled);}
 
 bool editor_is_popup_open(void* editor) {return EDITOR_CAST->IsPopupOpen();}
-const char* editor_get_popup_title(void* editor) {return EDITOR_CAST->GetPopupTitle();}
-const char* editor_get_popup_message(void* editor) {return EDITOR_CAST->GetPopupMessage();}
+String_View editor_get_popup_title(void* editor) {return EDITOR_CAST->GetPopupTitle();}
+String_View editor_get_popup_message(void* editor) {return EDITOR_CAST->GetPopupMessage();}
 void editor_dismiss_popup(void* editor) {EDITOR_CAST->DismissPopup();}
 
 float editor_get_undo_buffer_usage(void* editor) {return EDITOR_CAST->GetUndoBufferUsage();}

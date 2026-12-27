@@ -2,6 +2,10 @@
 #define __PRIMITIVE_BASE__H__
 
 #include <assert.h>
+#ifdef __cplusplus
+#define SVDEF extern "C"
+#endif
+#include "../../third_party/sv.h"
 #include "../system/aabb.h"
 #include "../system/color.h"
 #include "../renderer/renderer.h"
@@ -13,6 +17,7 @@
 
 enum {PRIMITIVE_MAXPOINTS = 4};
 
+#define PRIMITIVE_NAME_MAX (32)
 #define primitive_point_radius (6.f)
 #define primitive_max_thickness (100.f)
 #define primitive_colinear_threshold (0.2f)
@@ -57,6 +62,9 @@ struct primitive
     uint32_t m_NumArcs;
     enum primitive_fillmode m_Fillmode;
     color4f m_Color;
+    // name bytes, not null terminated; use primitive_name() for a String_View over them
+    char m_Name[PRIMITIVE_NAME_MAX];
+    uint32_t m_NameLength;
 
     // edit variable
     enum primitive_edition m_Editmode;
@@ -74,7 +82,9 @@ void primitive_init(struct primitive* p, enum primitive_shape type, color4f colo
 bool primitive_test_mouse_cursor(struct primitive const* primitive, vec2 mouse_position, bool test_vertices);
 float primitive_distance_to_nearest_point(struct primitive const* primitive, vec2 reference);
 void primitive_update_aabb(struct primitive* primitive);
-const char* primitive_shape_name(enum primitive_shape shape);
+String_View primitive_shape_name(enum primitive_shape shape);
+String_View primitive_name(struct primitive const* primitive);
+void primitive_assign_unique_name(struct primitive* primitive);
 vec2 primitive_compute_center(struct primitive const* primitive);
 void primitive_deserialize(struct primitive* primitive, serializer_context* context, uint16_t major, uint16_t minor);
 void primitive_serialize(struct primitive const* primitive, serializer_context* context);
@@ -85,7 +95,6 @@ void primitive_normalize(struct primitive* p, const aabb* box);
 void primitive_expand(struct primitive* p, const aabb* box);
 void primitive_draw(struct primitive* p, struct renderer* gfx_context, float roundness, draw_color color);
 void primitive_draw_selected(struct primitive* p, struct renderer* gfx_context, draw_color color);
-void primitive_draw_alpha(struct primitive* p, struct renderer* gfx_context, float alpha);
 void primitive_draw_aabb(struct primitive* p, struct renderer* gfx_context, draw_color color);
 void primitive_draw_spline(struct renderer* gfx_context, const vec2* points, uint32_t num_points, float thickness, draw_color color);
 
@@ -129,6 +138,7 @@ static inline vec2 primitive_get_points(struct primitive* p, uint32_t index)
 static inline void primitive_set_invalid(struct primitive* p)
 {
     p->m_Shape = shape_invalid;
+    p->m_NameLength = 0;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

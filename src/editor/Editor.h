@@ -1,6 +1,10 @@
 #pragma once
 
 #include "PrimitiveEditor.h"
+#ifdef __cplusplus
+#define SVDEF extern "C"
+#endif
+#include "../../third_party/sv.h"
 #include "../system/undo.h"
 
 #define POPUP_STRING_LENGTH (2048)
@@ -26,8 +30,6 @@ public:
 
     float GetSmoothBlend() const {return m_PrimitiveEditor.GetSmoothBlend();}
     void SetSmoothBlend(float value) {m_PrimitiveEditor.SetSmoothBlend(value);}
-    float GetAlphaValue() const {return m_PrimitiveEditor.GetAlphaValue();}
-    void SetAlphaValue(float value) {m_PrimitiveEditor.SetAlphaValue(value);}
     bool GetGlobalOutline() const {return m_PrimitiveEditor.GetGlobalOutline();}
     void SetGlobalOutline(bool enabled) {m_PrimitiveEditor.SetGlobalOutline(enabled);}
     void CommitScene() {m_PrimitiveEditor.UndoSnapshot();}
@@ -59,8 +61,8 @@ public:
     void SetDebugSectionOpen(bool enabled) {m_WindowDebugOpen = enabled ? 1 : 0;}
 
     bool IsPopupOpen() const {return m_PopupOpen;}
-    const char* GetPopupTitle() const {return m_PopupTitle;}
-    const char* GetPopupMessage() const {return m_PopupMessage;}
+    String_View GetPopupTitle() const {return sv_from_parts(m_PopupTitle, m_PopupTitleLength);}
+    String_View GetPopupMessage() const {return sv_from_parts(m_PopupMessage, m_PopupMessageLength);}
     void DismissPopup() {m_PopupOpen = false;}
 
     float GetUndoBufferUsage();
@@ -92,5 +94,7 @@ private:
     // popup
     bool m_PopupOpen;
     char m_PopupTitle[POPUP_STRING_LENGTH];
+    uint32_t m_PopupTitleLength;
     char m_PopupMessage[POPUP_STRING_LENGTH];
+    uint32_t m_PopupMessageLength;
 };

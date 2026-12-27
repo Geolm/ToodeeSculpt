@@ -51,7 +51,7 @@ Currently, there is no plan to support another platform.
 
 * [convenient containers](https://github.com/JacksonAllan/CC)
 * [metal-cpp](https://developer.apple.com/metal/cpp/)
-* [microui](https://github.com/rxi/microui)
+* [Clay](https://github.com/niclasj/clay)
 * [nativefiledialog](https://github.com/mlabbe/nativefiledialog)
 * [sokol_time](https://github.com/floooh/sokol/blob/master/sokol_time.h)
 * [spng](https://github.com/randy408/libspng)

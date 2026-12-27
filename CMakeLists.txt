@@ -60,7 +60,15 @@ add_executable(ToodeeSculpt
 
 add_executable(unit_tests
 ./tests/unit_tests.c
+./tests/test_stubs.c
+./src/editor/primitive.c
+./src/editor/primitive_list.c
+./src/editor/export.c
 ./src/ui/ui.c
+./src/system/arc.c
+./src/system/biarc.c
+./src/system/format.c
+./src/system/point_in.c
 ./src/system/vmem.c
 ./src/system/log.c
 )

@@ -50,8 +50,6 @@ public:
 
     float GetSmoothBlend() const {return m_SmoothBlend;}
     void SetSmoothBlend(float value) {m_SmoothBlend = value;}
-    float GetAlphaValue() const {return m_AlphaValue;}
-    void SetAlphaValue(float value) {m_AlphaValue = value;}
     bool GetGlobalOutline() const {return m_GlobalOutline != 0;}
     void SetGlobalOutline(bool enabled) {m_GlobalOutline = enabled ? 1 : 0;}
     bool IsIdle() const {return GetState() == state::IDLE;}
@@ -100,7 +98,6 @@ private:
 private:
     // serialized data 
     float m_SmoothBlend;
-    float m_AlphaValue;
     uint32_t m_SelectedPrimitiveIndex;
 
     // ui

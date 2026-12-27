@@ -101,6 +101,12 @@ void plist_deserialize(serializer_context* context, uint16_t major, uint16_t min
             primitive_expand(p, edition_zone);
         primitive_update_aabb(p);
     }
+    for(uint32_t i=0; i<array_size; ++i)
+    {
+        struct primitive* p = plist_get(i);
+        if (p->m_NameLength == 0)
+            primitive_assign_unique_name(p);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
