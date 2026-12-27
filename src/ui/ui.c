@@ -45,6 +45,7 @@ struct ui_context* ui_init(struct linear_allocator* alloc, struct renderer* rend
     ui->pointer_released_this_frame = false;
     ui->slider_drag_id = 0;
     ui->slider_dragging = false;
+    ui->menu_open = 0;
 
     Clay_Arena arena = Clay_CreateArenaWithCapacityAndMemory(memory_size, clay_memory);
     Clay_Initialize(arena, (Clay_Dimensions) { .width = (float)RENDERER_CANVAS_WIDTH, .height = RENDERER_CANVAS_HEIGHT },

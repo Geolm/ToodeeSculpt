@@ -48,7 +48,6 @@ static inline draw_color draw_color_from_float(float red, float green, float blu
 }
 
 struct renderer;
-struct mu_Context;
 
 #ifdef __cplusplus
 extern "C" {
@@ -60,7 +59,6 @@ vec2 renderer_framebuffer_to_canvas(struct renderer* r, vec2 framebuffer_pos);
 void renderer_begin_frame(struct renderer* r);
 void renderer_end_frame(struct renderer* r);
 void renderer_flush(struct renderer* r, void* drawable);
-void renderer_debug_interface(struct renderer* r, struct mu_Context* gui_context);
 void renderer_terminate(struct renderer* r);
 
 void renderer_set_clear_color(struct renderer* r, draw_color color);

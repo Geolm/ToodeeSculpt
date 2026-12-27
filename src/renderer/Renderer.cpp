@@ -1,6 +1,4 @@
 #include "renderer.h"
-#include "../system/microui.h"
-#include "../system/format.h"
 #include "../system/arc.h"
 #include "../system/log.h"
 
@@ -98,28 +96,6 @@ void renderer_end_frame(struct renderer* r)
 void renderer_flush(struct renderer* r, void* drawable)
 {
     od_end_frame(r->od, drawable);
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void renderer_debug_interface(struct renderer* r, struct mu_Context* gui_context)
-{
-    od_stats stats;
-    od_get_stats(r->od, &stats);
-
-    if (mu_header_ex(gui_context, "Renderer", MU_OPT_EXPANDED))
-    {
-        mu_layout_row(gui_context, 2, (int[]) { 150, -1 }, 0);
-        mu_text(gui_context, "frame count");
-        mu_text(gui_context, format("%d", stats.frame_index));
-        mu_text(gui_context, "draw cmd");
-        mu_text(gui_context, format("%d", stats.num_draw_cmd));
-        mu_text(gui_context, "peak cmd");
-        mu_text(gui_context, format("%d", stats.peak_num_draw_cmd));
-        mu_text(gui_context, "gpu memory");
-        mu_text(gui_context, format("%d kb", (uint32_t)(stats.gpu_memory_usage>>10)));
-        mu_text(gui_context, "gpu time");
-        mu_text(gui_context, format("%2.2f ms", stats.gpu_time_ms));
-    }
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

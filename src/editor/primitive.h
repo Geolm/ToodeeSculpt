@@ -68,16 +68,14 @@ extern struct palette primitive_palette;
 extern "C" {
 #endif
 
-struct mu_Context;
 struct renderer;
 
 void primitive_init(struct primitive* p, enum primitive_shape type, color4f color, float roundness, float width);
 bool primitive_test_mouse_cursor(struct primitive const* primitive, vec2 mouse_position, bool test_vertices);
 float primitive_distance_to_nearest_point(struct primitive const* primitive, vec2 reference);
 void primitive_update_aabb(struct primitive* primitive);
-int primitive_property_grid(struct primitive* primitive, struct mu_Context* gui_context);
+const char* primitive_shape_name(enum primitive_shape shape);
 vec2 primitive_compute_center(struct primitive const* primitive);
-int primitive_contextual_property_grid(struct primitive* primitive, struct mu_Context* gui_context);
 void primitive_deserialize(struct primitive* primitive, serializer_context* context, uint16_t major, uint16_t minor);
 void primitive_serialize(struct primitive const* primitive, serializer_context* context);
 void primitive_translate(struct primitive* p, vec2 translation);

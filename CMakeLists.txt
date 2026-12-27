@@ -34,7 +34,6 @@ add_executable(ToodeeSculpt
 ./src/main.cpp
 ./src/sokol_app.mm
 ./src/MouseCursors.cpp
-./src/editor/color_box.c
 ./src/editor/Editor.cpp
 ./src/editor/export.c
 ./src/editor/primitive.c
@@ -43,13 +42,12 @@ add_executable(ToodeeSculpt
 ./src/renderer/Renderer.cpp
 ./src/ui/ui.c
 ./src/ui/ui_draw.c
-./src/ui/ui_chrome.cpp
+./src/ui/ui_chrome.c
 ./src/system/arc.c
 ./src/system/biarc.c
 ./src/system/color.c
 ./src/system/format.c
 ./src/system/log.c
-./src/system/microui.c
 ./src/system/point_in.c
 ./src/system/psmooth.c
 ./src/system/palettes.c

@@ -7,7 +7,7 @@
 
 enum icon_type
 {
-    ICON_CLOSE = 1,     // in sync with microui
+    ICON_CLOSE = 1,
     ICON_CHECK,
     ICON_COLLAPSED,
     ICON_EXPANDED,

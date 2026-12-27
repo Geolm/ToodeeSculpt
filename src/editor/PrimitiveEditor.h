@@ -12,7 +12,6 @@
 
 #include "EditorInterface.h"
 
-struct mu_Context;
 struct renderer;
 
 enum {PRIMITIVES_STACK_RESERVATION = 100};
@@ -28,12 +27,6 @@ public:
     virtual void OnMouseMove(vec2 pos);
     virtual void OnMouseButton(int button, int action, uint32_t mods);
     virtual void Draw(struct renderer* context);
-    virtual void DebugInterface(struct mu_Context* gui_context);
-
-    virtual void PropertyGrid(struct mu_Context* gui_context);
-    virtual void Toolbar(struct mu_Context* gui_context);
-    virtual void GlobalControl(struct mu_Context* gui_context);
-    virtual void UserInterface(struct mu_Context* gui_context);
 
     virtual void Copy();
     virtual void Paste();
@@ -48,8 +41,11 @@ public:
     void Export();
     void Terminate();
 
+    bool GetSnapToGrid() const {return m_SnapToGrid;}
     void SetSnapToGrid(bool b) {m_SnapToGrid = b;}
+    float GetGridSubdivision() const {return m_GridSubdivision;}
     void SetGridSubdivision(float f) {m_GridSubdivision = f;}
+    bool GetAABBDebug() const {return m_AABBDebug;}
     void SetAABBDebug(bool flag) {m_AABBDebug = flag;}
 
     float GetSmoothBlend() const {return m_SmoothBlend;}
@@ -65,6 +61,17 @@ public:
     void StartRotate();
     void MoveLayerUp();
     void MoveLayerDown();
+
+    uint32_t GetPrimitiveCount() const {return plist_size();}
+    uint32_t GetSelectedIndex() const {return m_SelectedPrimitiveIndex;}
+    void SelectIndex(uint32_t index) {SetSelectedPrimitive(index);}
+    primitive* GetSelectedPrimitive() {return SelectedPrimitiveValid() ? plist_get(m_SelectedPrimitiveIndex) : nullptr;}
+    void RefreshSelectedAabb()
+    {
+        if (SelectedPrimitiveValid())
+            primitive_update_aabb(plist_get(m_SelectedPrimitiveIndex));
+    }
+    void CommitSelected() {RefreshSelectedAabb(); UndoSnapshot();}
 
 private:
     enum state

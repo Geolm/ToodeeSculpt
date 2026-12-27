@@ -37,7 +37,8 @@ void App::Init(void* device, uint32_t framebuffer_width, uint32_t framebuffer_he
     RetrieveFolderPath();
 
     m_pEditor = new Editor;
-    m_pEditor->Init((aabb) {.min = (vec2) {510.f, 100.f}, .max = (vec2) {1410.f, 1000.f}}, m_pFolderPath);
+    m_pEditor->Init((aabb) {.min = (vec2) {UI_LEFT_PANEL_WIDTH, UI_MENUBAR_HEIGHT + UI_ACTION_STRIP_HEIGHT},
+                            .max = (vec2) {RENDERER_CANVAS_WIDTH - UI_RIGHT_PANEL_WIDTH, RENDERER_CANVAS_HEIGHT}}, m_pFolderPath);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

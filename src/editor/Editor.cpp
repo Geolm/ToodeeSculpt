@@ -1,7 +1,5 @@
 #include "../renderer/renderer.h"
 #include "../system/undo.h"
-#include "../system/microui.h"
-#include "../system/format.h"
 #include "../system/palettes.h"
 #include "../system/nfd.h"
 #include "../../third_party/sokol_app.h"
@@ -15,11 +13,8 @@ void Editor::Init(aabb zone, const char* folder_path)
 {
     m_ExternalZone = m_Zone = zone;
     aabb_grow(&m_ExternalZone, vec2_splat(4.f));
-    m_PopupHalfSize = (vec2) {250.f, 50.f};
-    m_PopupCoord = vec2_sub(aabb_get_center(&m_Zone), m_PopupHalfSize);
     m_pUndoContext = undo_init(1<<18, 1<<8);
     m_PrimitiveEditor.Init(zone, m_pUndoContext);
-    m_MenuBarState = MenuBar_None;
     m_SnapToGrid = 0;
     m_ShowGrid = 0;
     m_GridSubdivision = 20.f;
@@ -31,6 +26,9 @@ void Editor::Init(aabb zone, const char* folder_path)
     m_LogLevelCombo = 0;
     m_WindowDebugOpen = 0;
     m_pActiveEditor = &m_PrimitiveEditor;
+    m_PrimitiveEditor.SetSnapToGrid(m_SnapToGrid != 0);
+    m_PrimitiveEditor.SetGridSubdivision(m_GridSubdivision);
+    m_PrimitiveEditor.SetAABBDebug(m_AABBDebug != 0);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -59,11 +57,7 @@ void Editor::OnKeyEvent(int key, int action, uint32_t mods)
 void Editor::OnMouseMove(vec2 pos)
 {
     if (!m_PopupOpen)
-    {
         m_pActiveEditor->OnMouseMove(pos);
-        if (aabb_test_point(&m_ExternalZone, pos))
-            m_MenuBarState = MenuBar_None;
-    }
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -100,195 +94,19 @@ void Editor::Draw(struct renderer* gfx_context)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void Editor::DebugInterface(struct mu_Context* gui_context)
+float Editor::GetUndoBufferUsage()
 {
-    if (mu_header_ex(gui_context, "Undo", MU_OPT_EXPANDED))
-    {
-        float undo_buffer_stat, undo_states_stat;
-        undo_stats(m_pUndoContext, &undo_buffer_stat, &undo_states_stat);
-        mu_layout_row(gui_context, 2, (int[]) { 150, -1 }, 0);
-        mu_text(gui_context, "buffer");
-        mu_text(gui_context, format("%3.2f%%", undo_buffer_stat));
-        mu_text(gui_context, "states");
-        mu_text(gui_context, format("%3.2f%%", undo_states_stat));
-        mu_text(gui_context, "stack");
-        mu_text(gui_context, format("%d", undo_get_num_states(m_pUndoContext)));
-    }
+    float buffer_usage, states_usage;
+    undo_stats(m_pUndoContext, &buffer_usage, &states_usage);
+    return buffer_usage;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-void Editor::UserInterface(struct mu_Context* gui_context)
+float Editor::GetUndoStatesUsage()
 {
-    int window_options = MU_OPT_NOCLOSE|MU_OPT_NORESIZE;
-    if (mu_begin_window_ex(gui_context, "Global control", mu_rect(10, 100, 400, 200), window_options))
-    {
-        if (m_pActiveEditor != nullptr)
-            m_pActiveEditor->GlobalControl(gui_context);
-
-        mu_end_window(gui_context);
-    }
-
-    if (mu_begin_window_ex(gui_context, "Property grid", mu_rect(10, 400, 400, 600), window_options))
-    {
-        if (m_pActiveEditor != nullptr)
-            m_pActiveEditor->PropertyGrid(gui_context);
-
-        mu_end_window(gui_context);
-    }
-
-    if (mu_begin_window_ex(gui_context, "Toolbar", mu_rect(1500, 50, 225, 400), window_options))
-    {
-        if (m_pActiveEditor != nullptr)
-            m_pActiveEditor->Toolbar(gui_context);
-
-        mu_end_window(gui_context);
-    }
-
-    if (m_pActiveEditor != nullptr)
-        m_pActiveEditor->UserInterface(gui_context);
-
-    MenuBar(gui_context);
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void Editor::MenuBar(struct mu_Context* gui_context)
-{
-    int text_height = gui_context->style->title_height;
-    int padding = gui_context->style->padding;
-    int row_size = gui_context->text_width(NULL, NULL, 10);
-    int window_options = MU_OPT_NOSCROLL|MU_OPT_FORCE_SIZE|MU_OPT_NOINTERACT|MU_OPT_NOTITLE;
-
-    if (mu_begin_window_ex(gui_context, "toodeesculpt menubar", mu_rect(0, 0, row_size*3 + 15, text_height + padding), window_options))
-    {
-        mu_layout_row(gui_context, 3, (int[]) {row_size, row_size,  row_size}, 0);
-
-        if (!m_PopupOpen)
-        {
-            if (mu_button(gui_context, "File"))
-                m_MenuBarState = (m_MenuBarState == MenuBar_File) ? MenuBar_None : MenuBar_File;
-            
-            if (mu_mouse_over(gui_context, gui_context->last_rect))
-                m_MenuBarState = (m_MenuBarState != MenuBar_None) ? MenuBar_File : MenuBar_None;
-
-            if (mu_button(gui_context, "Edit"))
-                m_MenuBarState = (m_MenuBarState == MenuBar_Edit) ? MenuBar_None : MenuBar_Edit;
-
-            if (mu_mouse_over(gui_context, gui_context->last_rect))
-                m_MenuBarState = (m_MenuBarState != MenuBar_None) ? MenuBar_Edit : MenuBar_None;
-
-            if (mu_button(gui_context, "Options"))
-                m_MenuBarState = (m_MenuBarState == MenuBar_Options) ? MenuBar_None : MenuBar_Options;
-
-            if (mu_mouse_over(gui_context, gui_context->last_rect))
-                m_MenuBarState = (m_MenuBarState != MenuBar_None) ? MenuBar_Options : MenuBar_None;
-        }
-
-        if (m_MenuBarState == MenuBar_File)
-        {
-            if (mu_begin_window_ex(gui_context, "files", 
-                mu_rect(0, text_height + padding, row_size + padding, text_height * 4 + padding), window_options))
-            {
-                mu_layout_row(gui_context, 1, (int[]) {-1}, 0);
-                if (mu_button_ex(gui_context, "New", 0, 0))
-                {
-                    New();
-                    m_MenuBarState = MenuBar_None;
-                }
-                if (mu_button_ex(gui_context, "Load", 0, 0))
-                {
-                    Load();
-                    m_MenuBarState = MenuBar_None;
-                }
-                if (mu_button_ex(gui_context, "Save", 0, 0))
-                {
-                    Save();
-                    m_MenuBarState = MenuBar_None;
-                }
-                if (mu_button_ex(gui_context, "Export", 0, 0))
-                {
-                    m_PrimitiveEditor.Export();
-                    m_MenuBarState = MenuBar_None;
-                    Popup("Export to shadertoy", "You can now paste the shader code in shadertoy");
-                }
-                mu_end_window(gui_context);
-            }
-        }
-
-        if (m_MenuBarState == MenuBar_Edit)
-        {
-            if (mu_begin_window_ex(gui_context, "edit", 
-                mu_rect(row_size + padding, text_height + padding, row_size + padding, text_height * 4 + padding), window_options))
-            {
-                mu_layout_row(gui_context, 1, (int[]) {-1}, 0);
-                if (mu_button_ex(gui_context, "Undo ~Z", 0, 0))
-                {
-                    Undo();
-                    m_MenuBarState = MenuBar_None;
-                }
-                if (mu_button_ex(gui_context, "Delete", 0, 0))
-                {
-                    Delete();
-                    m_MenuBarState = MenuBar_None;
-                }
-                if (mu_button_ex(gui_context, "Copy ~C", 0, 0))
-                {
-                    Copy();
-                    m_MenuBarState = MenuBar_None;
-                }
-                if (mu_button_ex(gui_context, "Paste ~V", 0, 0))
-                {
-                    Paste();
-                    m_MenuBarState = MenuBar_None;
-                }
-                mu_end_window(gui_context);
-            }
-        }
-
-        if (m_MenuBarState == MenuBar_Options)
-        {
-            if (mu_begin_window_ex(gui_context, "options", 
-                mu_rect(row_size * 2 + 10, text_height + padding, 250.f, text_height * 6 + padding), window_options))
-            {
-                mu_layout_row(gui_context, 1, (int[]) {-1}, 0);
-
-                mu_checkbox(gui_context, "Culling debug", &m_CullingDebug);
-
-                if (mu_checkbox(gui_context, "AABB debug", &m_AABBDebug))
-                    m_PrimitiveEditor.SetAABBDebug((bool)m_AABBDebug);
-
-
-                if (mu_checkbox(gui_context, "Snap to grid", &m_SnapToGrid))
-                    m_PrimitiveEditor.SetSnapToGrid((bool)m_SnapToGrid);
-
-                mu_checkbox(gui_context, "Show grid", &m_ShowGrid);
-                mu_layout_row(gui_context, 2, (int[]) {100, -1}, 0);
-
-                mu_label(gui_context, "Grid sub");
-                if (mu_slider_ex(gui_context, &m_GridSubdivision, 4.f, 50.f, 1.f, "%2.0f", 0)&MU_RES_SUBMIT)
-                    m_PrimitiveEditor.SetGridSubdivision(m_GridSubdivision);
-
-                mu_layout_row(gui_context, 1, (int[]) {-1}, 0);
-                mu_checkbox(gui_context, "Debug window", &m_WindowDebugOpen);
-                
-                mu_end_window(gui_context);
-            }
-        }
-        mu_end_window(gui_context);
-    }
-
-    if (m_PopupOpen)
-    {
-        mu_Rect rect = mu_rect(m_PopupCoord.x, m_PopupCoord.y, m_PopupHalfSize.x * 2.f, m_PopupHalfSize.y * 2.f);
-        if (mu_begin_window_ex(gui_context, m_PopupTitle, rect, MU_OPT_HOLDFOCUS|MU_OPT_NOCLOSE|MU_OPT_NOINTERACT|MU_OPT_NOSCROLL|MU_OPT_FORCE_SIZE|MU_OPT_ALIGNCENTER))
-        {
-            mu_layout_row(gui_context, 1, (int[]) {-1}, 0);
-            mu_text(gui_context, m_PopupMessage);
-            if (mu_button(gui_context, "ok")&MU_RES_SUBMIT)
-                m_PopupOpen = false;
-
-            mu_end_window(gui_context);
-        }
-    }
+    float buffer_usage, states_usage;
+    undo_stats(m_pUndoContext, &buffer_usage, &states_usage);
+    return states_usage;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -437,3 +255,67 @@ void Editor::Terminate()
     undo_terminate(m_pUndoContext);
     m_PrimitiveEditor.Terminate();
 }
+
+//----------------------------------------------------------------------------------------------------------------------------
+#define EDITOR_CAST ((Editor*)editor)
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+float editor_get_smooth_blend(void* editor) {return EDITOR_CAST->GetSmoothBlend();}
+void editor_set_smooth_blend(void* editor, float value) {EDITOR_CAST->SetSmoothBlend(value);}
+float editor_get_alpha(void* editor) {return EDITOR_CAST->GetAlphaValue();}
+void editor_set_alpha(void* editor, float value) {EDITOR_CAST->SetAlphaValue(value);}
+bool editor_get_global_outline(void* editor) {return EDITOR_CAST->GetGlobalOutline();}
+void editor_set_global_outline(void* editor, bool enabled) {EDITOR_CAST->SetGlobalOutline(enabled);}
+void editor_commit_scene(void* editor) {EDITOR_CAST->CommitScene();}
+bool editor_is_idle(void* editor) {return EDITOR_CAST->IsIdle();}
+bool editor_has_selection(void* editor) {return EDITOR_CAST->HasSelection();}
+void editor_start_new_shape(void* editor, enum primitive_shape shape) {EDITOR_CAST->StartNewShape(shape);}
+void editor_start_scale(void* editor) {EDITOR_CAST->StartScale();}
+void editor_start_rotate(void* editor) {EDITOR_CAST->StartRotate();}
+void editor_move_layer_up(void* editor) {EDITOR_CAST->MoveLayerUp();}
+void editor_move_layer_down(void* editor) {EDITOR_CAST->MoveLayerDown();}
+
+uint32_t editor_get_primitive_count(void* editor) {return EDITOR_CAST->GetPrimitiveCount();}
+uint32_t editor_get_selected_index(void* editor) {return EDITOR_CAST->GetSelectedIndex();}
+void editor_select_index(void* editor, uint32_t index) {EDITOR_CAST->SelectIndex(index);}
+struct primitive* editor_get_selected_primitive(void* editor) {return EDITOR_CAST->GetSelectedPrimitive();}
+void editor_commit_selected(void* editor) {EDITOR_CAST->CommitSelected();}
+
+bool editor_get_snap_to_grid(void* editor) {return EDITOR_CAST->GetSnapToGrid();}
+void editor_set_snap_to_grid(void* editor, bool enabled) {EDITOR_CAST->SetSnapToGrid(enabled);}
+bool editor_get_show_grid(void* editor) {return EDITOR_CAST->GetShowGrid();}
+void editor_set_show_grid(void* editor, bool enabled) {EDITOR_CAST->SetShowGrid(enabled);}
+float editor_get_grid_subdivision(void* editor) {return EDITOR_CAST->GetGridSubdivision();}
+void editor_set_grid_subdivision(void* editor, float value) {EDITOR_CAST->SetGridSubdivision(value);}
+bool editor_get_culling_debug(void* editor) {return EDITOR_CAST->GetCullingDebug();}
+void editor_set_culling_debug(void* editor, bool enabled) {EDITOR_CAST->SetCullingDebug(enabled);}
+bool editor_get_aabb_debug(void* editor) {return EDITOR_CAST->GetAABBDebug();}
+void editor_set_aabb_debug(void* editor, bool enabled) {EDITOR_CAST->SetAABBDebug(enabled);}
+bool editor_is_debug_section_open(void* editor) {return EDITOR_CAST->IsDebugSectionOpen();}
+void editor_set_debug_section_open(void* editor, bool enabled) {EDITOR_CAST->SetDebugSectionOpen(enabled);}
+
+bool editor_is_popup_open(void* editor) {return EDITOR_CAST->IsPopupOpen();}
+const char* editor_get_popup_title(void* editor) {return EDITOR_CAST->GetPopupTitle();}
+const char* editor_get_popup_message(void* editor) {return EDITOR_CAST->GetPopupMessage();}
+void editor_dismiss_popup(void* editor) {EDITOR_CAST->DismissPopup();}
+
+float editor_get_undo_buffer_usage(void* editor) {return EDITOR_CAST->GetUndoBufferUsage();}
+float editor_get_undo_states_usage(void* editor) {return EDITOR_CAST->GetUndoStatesUsage();}
+uint32_t editor_get_undo_num_states(void* editor) {return EDITOR_CAST->GetUndoNumStates();}
+
+void editor_new(void* editor) {EDITOR_CAST->New();}
+void editor_load(void* editor) {EDITOR_CAST->Load();}
+void editor_save(void* editor) {EDITOR_CAST->Save();}
+void editor_export(void* editor) {EDITOR_CAST->Export();}
+void editor_undo(void* editor) {EDITOR_CAST->Undo();}
+void editor_delete(void* editor) {EDITOR_CAST->Delete();}
+void editor_copy(void* editor) {EDITOR_CAST->Copy();}
+void editor_paste(void* editor) {EDITOR_CAST->Paste();}
+
+#ifdef __cplusplus
+}
+#endif
+#undef EDITOR_CAST

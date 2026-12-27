@@ -1,11 +1,9 @@
 #include "../renderer/renderer.h"
-#include "../system/microui.h"
 #include "../MouseCursors.h"
 #include "../../third_party/sokol_app.h"
 #include "../system/palettes.h"
 #include "../system/point_in.h"
 #include "../system/undo.h"
-#include "../system/format.h"
 #include "PrimitiveEditor.h"
 #include "tds.h"
 #include "../icons.h"
@@ -443,139 +441,6 @@ void PrimitiveEditor::DuplicateSelected()
         SetSelectedPrimitive(plist_last());
         log_debug("primitive duplicated");
     }
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::DebugInterface(struct mu_Context* gui_context)
-{
-    UNUSED_VARIABLE(gui_context);
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::PropertyGrid(struct mu_Context* gui_context)
-{
-    primitive* selected = (SelectedPrimitiveValid()) ? plist_get(m_SelectedPrimitiveIndex) : nullptr;
-    if (selected && primitive_property_grid(selected, gui_context)& MU_RES_SUBMIT)
-    {
-        primitive_update_aabb(selected);
-        UndoSnapshot();
-    }
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::Toolbar(struct mu_Context* gui_context)
-{
-    if (mu_header_ex(gui_context, "new", MU_OPT_EXPANDED))
-    {
-        mu_layout_row(gui_context, 4, (int[]) { 50, 50, 50, 50}, 0);
-        mu_layout_height(gui_context, 50);
-        
-        if (mu_button_ex(gui_context, NULL, ICON_DISC, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_disc;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_ORIENTEDBOX, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_oriented_box;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_ELLIPSE, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_oriented_ellipse;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_PIE, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_pie;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_ARC, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_arc;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_TRIANGLE, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_triangle;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_SPLINE, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_spline;
-            SetState(state::ADDING_POINTS);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_TRAPEZOID, 0) && GetState() == state::IDLE)
-        {
-            m_PrimitiveShape = shape_trapezoid;
-            SetState(state::ADDING_POINTS);
-        }
-    }
-
-    if (mu_header_ex(gui_context, "edit", MU_OPT_EXPANDED))
-    {
-        primitive* selected = (SelectedPrimitiveValid()) ? plist_get(m_SelectedPrimitiveIndex) : nullptr;
-        mu_layout_row(gui_context, 4, (int[]) { 50, 50, 50, 50}, 0);
-        mu_layout_height(gui_context, 50);
-
-        if (mu_button_ex(gui_context, NULL, ICON_SCALE, 0) && selected && GetState() == state::IDLE)
-        {
-            m_Reference = selected->m_AABB.max;
-            SetState(state::SCALING_PRIMITIVE);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_ROTATE, 0) && selected && GetState() == state::IDLE)
-        {
-            SetState(state::ROTATING_PRIMITIVE);
-            m_Reference = primitive_compute_center(&m_CopiedPrimitive);
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_LAYERUP, 0) && selected && GetState() == state::IDLE)
-        {
-            primitive temp = *plist_get(m_SelectedPrimitiveIndex);
-            plist_erase(m_SelectedPrimitiveIndex);
-            plist_push(&temp);
-            SetSelectedPrimitive(plist_last());
-            UndoSnapshot();
-        }
-
-        if (mu_button_ex(gui_context, NULL, ICON_LAYERDOWN, 0) && selected && GetState() == state::IDLE)
-        {
-            primitive temp = *plist_get(m_SelectedPrimitiveIndex);
-            plist_erase(m_SelectedPrimitiveIndex);
-            plist_insert(0, &temp);
-            SetSelectedPrimitive(0);
-            UndoSnapshot();
-        }
-    }
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::GlobalControl(struct mu_Context* gui_context)
-{
-    mu_layout_row(gui_context, 2, (int[]) { 150, -1 }, 0);
-    mu_label(gui_context,"smooth blend");
-    int res = mu_slider_ex(gui_context, &m_SmoothBlend, 0.f, 100.f, .01f, "%3.2f", 0);
-    mu_label(gui_context, "alpha");
-    res |= mu_slider_ex(gui_context, &m_AlphaValue, 0.f, 1.f, 0.01f, "%1.2f", 0);
-    mu_label(gui_context, "global outline");
-    mu_checkbox(gui_context, "", &m_GlobalOutline);
-
-    if (res&MU_RES_SUBMIT)
-        UndoSnapshot();
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-void PrimitiveEditor::UserInterface(struct mu_Context* gui_context)
-{
-    UNUSED_VARIABLE(gui_context);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

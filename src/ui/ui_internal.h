@@ -20,6 +20,8 @@ struct ui_context
     bool pointer_released_this_frame;
     uint32_t slider_drag_id;
     bool slider_dragging;
+    // 0 = none, 1 = File, 2 = Edit; the menu section is a fixed row under the action strip
+    uint32_t menu_open;
 };
 
 void ui_bind_measure_function(struct renderer* renderer);

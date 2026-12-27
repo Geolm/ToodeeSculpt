@@ -1,8 +1,7 @@
 #pragma once
 
 #include "PrimitiveEditor.h"
-
-struct undo_context;
+#include "../system/undo.h"
 
 #define POPUP_STRING_LENGTH (2048)
 
@@ -13,20 +12,17 @@ public:
     void OnMouseMove(vec2 pos);
     void OnMouseButton(int button, int action, uint32_t mods);
     void Draw(struct renderer* context);
-    void DebugInterface(struct mu_Context* gui_context);
-    void UserInterface(struct mu_Context* gui_context);
 
     void Init(aabb zone, const char* folder_path);
     void New();
     void Load();
     void Save();
+    void Export() {m_PrimitiveEditor.Export();}
     void Copy();
     void Paste();
     void Undo();
     void Delete();
     void Terminate();
-
-    bool IsDebugWindowOpen() const {return m_WindowDebugOpen == 1;}
 
     float GetSmoothBlend() const {return m_PrimitiveEditor.GetSmoothBlend();}
     void SetSmoothBlend(float value) {m_PrimitiveEditor.SetSmoothBlend(value);}
@@ -43,29 +39,44 @@ public:
     void MoveLayerUp() {m_PrimitiveEditor.MoveLayerUp();}
     void MoveLayerDown() {m_PrimitiveEditor.MoveLayerDown();}
 
-private:
-    enum MenuBarState
-    {
-        MenuBar_None,
-        MenuBar_File,
-        MenuBar_Edit,
-        MenuBar_Options
-    };
+    uint32_t GetPrimitiveCount() const {return m_PrimitiveEditor.GetPrimitiveCount();}
+    uint32_t GetSelectedIndex() const {return m_PrimitiveEditor.GetSelectedIndex();}
+    void SelectIndex(uint32_t index) {m_PrimitiveEditor.SelectIndex(index);}
+    primitive* GetSelectedPrimitive() {return m_PrimitiveEditor.GetSelectedPrimitive();}
+    void CommitSelected() {m_PrimitiveEditor.CommitSelected();}
 
+    bool GetSnapToGrid() const {return m_SnapToGrid != 0;}
+    void SetSnapToGrid(bool enabled) {m_SnapToGrid = enabled ? 1 : 0; m_PrimitiveEditor.SetSnapToGrid(enabled);}
+    bool GetShowGrid() const {return m_ShowGrid != 0;}
+    void SetShowGrid(bool enabled) {m_ShowGrid = enabled ? 1 : 0;}
+    float GetGridSubdivision() const {return m_GridSubdivision;}
+    void SetGridSubdivision(float value) {m_GridSubdivision = value; m_PrimitiveEditor.SetGridSubdivision(value);}
+    bool GetCullingDebug() const {return m_CullingDebug != 0;}
+    void SetCullingDebug(bool enabled) {m_CullingDebug = enabled ? 1 : 0;}
+    bool GetAABBDebug() const {return m_AABBDebug != 0;}
+    void SetAABBDebug(bool enabled) {m_AABBDebug = enabled ? 1 : 0; m_PrimitiveEditor.SetAABBDebug(enabled);}
+    bool IsDebugSectionOpen() const {return m_WindowDebugOpen == 1;}
+    void SetDebugSectionOpen(bool enabled) {m_WindowDebugOpen = enabled ? 1 : 0;}
+
+    bool IsPopupOpen() const {return m_PopupOpen;}
+    const char* GetPopupTitle() const {return m_PopupTitle;}
+    const char* GetPopupMessage() const {return m_PopupMessage;}
+    void DismissPopup() {m_PopupOpen = false;}
+
+    float GetUndoBufferUsage();
+    float GetUndoStatesUsage();
+    uint32_t GetUndoNumStates() const {return undo_get_num_states(m_pUndoContext);}
+
+private:
     void Popup(const char* title, const char* message);
-    void MenuBar(struct mu_Context* gui_context);
 
 private:
     PrimitiveEditor m_PrimitiveEditor;
     aabb m_Zone;
     aabb m_ExternalZone;
-    vec2 m_PopupCoord;
-    vec2 m_PopupHalfSize;
     EditorInterface* m_pActiveEditor {nullptr};
     struct undo_context* m_pUndoContext;
 
-    // menubar
-    MenuBarState m_MenuBarState;
     int m_SnapToGrid;
     int m_ShowGrid;
     float m_GridSubdivision;
@@ -83,4 +94,3 @@ private:
     char m_PopupTitle[POPUP_STRING_LENGTH];
     char m_PopupMessage[POPUP_STRING_LENGTH];
 };
-

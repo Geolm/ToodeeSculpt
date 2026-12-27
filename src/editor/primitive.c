@@ -2,16 +2,11 @@
 #include "../system/point_in.h"
 #include "../system/arc.h"
 #include "../system/palettes.h"
-#include "../system/microui.h"
 #include "../system/serializer.h"
 #include "../system/log.h"
 #include "../renderer/renderer.h"
-#include "../system/format.h"
 #include "../system/biarc.h"
-#include "color_box.h"
 
-static int g_SDFFillmodeComboBox = 0;
-static const char* g_sdf_fillmode_names[fill_last] = {"solid", "outline", "hollow"};
 static draw_color point_color = 0x7f10e010u;
 
 #define UNUSED_VARIABLE(a) (void)(a)
@@ -161,96 +156,20 @@ void primitive_update_aabb(struct primitive* p)
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
-int primitive_property_grid(struct primitive* p, struct mu_Context* gui_context)
+const char* primitive_shape_name(enum primitive_shape shape)
 {
-    int res = 0;
-
-    mu_layout_row(gui_context, 2, (int[]) { 100, -1 }, 0);
-    mu_label(gui_context,"shape");
-    switch(p->m_Shape)
+    switch(shape)
     {
-    case shape_disc : 
-        {
-            mu_text(gui_context, "disc");
-            mu_label(gui_context, "radius");
-            res |= mu_slider_ex(gui_context, &p->m_Roundness, 0.f, 1000.f, 1.f, "%3.0f", 0);
-            break;
-        }
-    case shape_oriented_ellipse :
-        {
-            mu_text(gui_context, "ellipse");
-            mu_label(gui_context, "width");
-            res |= mu_slider_ex(gui_context, &p->m_Width, 0.f, 1000.f, 0.1f, "%3.2f", 0);
-            break;
-        }
-    case shape_triangle : 
-        {
-            mu_text(gui_context, "triangle");
-            mu_label(gui_context, "roundness");
-            res |= mu_slider_ex(gui_context, &p->m_Roundness, 0.f, 100.f, 0.1f, "%3.2f", 0);
-            break;
-        }
-    case shape_oriented_box : 
-        {
-            mu_text(gui_context, "box");
-            mu_label(gui_context, "width");
-            res |= mu_slider_ex(gui_context, &p->m_Width, 0.f, 1000.f, 0.1f, "%3.2f", 0);
-            mu_label(gui_context, "roundness");
-            res |= mu_slider_ex(gui_context, &p->m_Roundness, 0.f, 100.f, 0.1f, "%3.2f", 0);
-            break;
-        }
-    case shape_pie :
-        {
-            mu_text(gui_context, "pie");
-            mu_label(gui_context, "aperture");
-            res |= mu_slider_ex(gui_context, &p->m_Aperture, 0.f, VEC2_PI, 0.01f, "%3.2f", 0);
-            break;
-        }
-    case shape_arc :
-        {
-            mu_text(gui_context, "arc");
-            break;
-        }
-    case shape_spline:
-        {
-            mu_text(gui_context, "spline");
-            mu_label(gui_context, "num arcs");
-            mu_text(gui_context, format("%d", p->m_NumArcs));
-            break;
-        }
-    case shape_trapezoid:
-        {
-            mu_text(gui_context, "trapezoid");
-            mu_label(gui_context, "width 1");
-            res |= mu_slider_ex(gui_context, &p->m_Width, 0.f, 400.f, 1.f, "%3.0f", 0);
-            mu_label(gui_context, "width 2");
-            res |= mu_slider_ex(gui_context, &p->m_Radius, 0.f, 400.f, 1.f, "%3.0f", 0);
-            mu_label(gui_context, "roundness");
-            res |= mu_slider_ex(gui_context, &p->m_Roundness, 0.f, 100.f, 0.1f, "%3.2f", 0);
-            break;
-        }
-    default : mu_text(gui_context, "unknown");break;
+    case shape_disc: return "disc";
+    case shape_oriented_box: return "box";
+    case shape_oriented_ellipse: return "ellipse";
+    case shape_pie: return "pie";
+    case shape_arc: return "arc";
+    case shape_triangle: return "triangle";
+    case shape_spline: return "spline";
+    case shape_trapezoid: return "trapezoid";
+    default: return "unknown";
     }
-
-    _Static_assert(sizeof(p->m_Fillmode) == sizeof(int), "fillmode enum must have a int size");
-    mu_label(gui_context, "fillmode");
-    res |= mu_combo_box(gui_context, &g_SDFFillmodeComboBox, (int*)&p->m_Fillmode, fill_last, g_sdf_fillmode_names);
-
-    mu_layout_row(gui_context, 2, (int[]) { 100, -1 }, 0);
-    mu_label(gui_context, "thickness");
-    res |= mu_slider_ex(gui_context, &p->m_Thickness, 0.f, primitive_max_thickness, 0.1f, "%3.2f", 0);
-
-    mu_layout_row(gui_context, 2, (int[]) { 100, -1 }, 0);
-
-    struct color_box color = 
-    {
-        .rgba_output = &p->m_Color,
-        .palette = &primitive_palette,
-        .palette_entries_per_row = 8
-    };
-
-    res |= color_property_grid(gui_context, &color);
-    return res;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -262,15 +181,6 @@ vec2 primitive_compute_center(struct primitive const* p)
         center = vec2_add(center, p->m_Points[i]);
 
     return vec2_scale(center, 1.f / (float)num_points);
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-int primitive_contextual_property_grid(struct primitive* p, struct mu_Context* gui_context)
-{
-    int fillmode = (int)p->m_Fillmode;
-    int res = mu_combo_button(gui_context, "fill", fill_last, g_sdf_fillmode_names, &fillmode);
-    p->m_Fillmode = (enum primitive_fillmode) fillmode;
-    return res;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
