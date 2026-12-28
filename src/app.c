@@ -79,6 +79,13 @@ void app_update(struct app* self, void* drawable)
 {
     self->m_Time = (float)stm_sec(stm_since(self->m_StartTime));
     self->m_DeltaTime = (float) stm_sec(stm_laptime(&self->m_LastTime));
+    app_update_delta(self, drawable, self->m_DeltaTime, NULL);
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void app_update_delta(struct app* self, void* drawable, float delta_time, uint8_t* screenshot_pixels)
+{
+    self->m_DeltaTime = delta_time;
     self->m_AnimationTime += self->m_DeltaTime;
 
     while (self->m_AnimationTime>60.f)
@@ -92,6 +99,8 @@ void app_update(struct app* self, void* drawable)
     self->m_ScrollDelta = (vec2) { 0.f, 0.f };
 
     renderer_end_frame(self->m_pRenderer);
+    if (screenshot_pixels != NULL)
+        renderer_take_screenshot(self->m_pRenderer, screenshot_pixels);
     renderer_flush(self->m_pRenderer, drawable);
 }
 

@@ -1,0 +1,10 @@
+{
+    "cases": [
+        { "script": "empty.json", "golden": "empty.png", "min_psnr": 35.0 },
+        { "script": "golden_disc.json", "golden": "disc.png", "min_psnr": 35.0 },
+        { "script": "box_ellipse.json", "golden": "box_ellipse.png", "min_psnr": 35.0 },
+        { "script": "spline_arc.json", "golden": "spline_arc.png", "min_psnr": 35.0 },
+        { "script": "selection.json", "golden": "selection.png", "min_psnr": 35.0 },
+        { "script": "grid.json", "golden": "grid.png", "min_psnr": 35.0 }
+    ]
+}

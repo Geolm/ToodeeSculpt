@@ -45,6 +45,8 @@ struct renderer* renderer_init(struct linear_allocator* alloc, void* device, uin
         .viewport_height = (uint32_t)RENDERER_CANVAS_HEIGHT,
         .log_func = renderer_log,
         .srgb_backbuffer = true,
+        .allow_screenshot = device == NULL,
+        .allow_offscreen = device == NULL,
     };
 
     r->od = od_init(&def);
@@ -91,6 +93,13 @@ void renderer_end_frame(struct renderer* r)
         od_pop_clip(r->od);
         r->clip_depth--;
     }
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+void renderer_take_screenshot(struct renderer* r, void* out_pixels)
+{
+    od_set_capture_region(r->od, 0, 0, r->framebuffer_width, r->framebuffer_height);
+    od_take_screenshot(r->od, out_pixels);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

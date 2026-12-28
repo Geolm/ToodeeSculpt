@@ -70,8 +70,7 @@ static inline void serializer_write_##type(serializer_context* context, type val
 {                                                                                       \
     if (context->position + sizeof(type) <= context->buffer_size)                       \
     {                                                                                   \
-        type* cast = (type*)&context->buffer[context->position];                        \
-        *cast = value;                                                                  \
+        memcpy(&context->buffer[context->position], &value, sizeof(type));             \
         context->position += sizeof(type);                                              \
     }                                                                                   \
     else context->status = serializer_write_error;                                      \
@@ -108,9 +107,10 @@ static inline type serializer_read_##type(serializer_context* context)          
 {                                                                                       \
     if (context->position + sizeof(type) <= context->buffer_size)                       \
     {                                                                                   \
-        type* cast = (type*)&context->buffer[context->position];                        \
+        type result;                                                                    \
+        memcpy(&result, &context->buffer[context->position], sizeof(type));             \
         context->position += sizeof(type);                                              \
-        return *cast;                                                                   \
+        return result;                                                                  \
     }                                                                                   \
     context->status = serializer_read_error;                                            \
     return (type)0;                                                                     \

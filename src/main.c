@@ -2,6 +2,7 @@
 #include "../third_party/sokol_app.h"
 
 #include "app.h"
+#include "headless/headless.h"
 #include "system/log.h"
 #include "renderer/renderer.h"
 
@@ -93,8 +94,11 @@ static void event_userdata(const sapp_event* ev, void* user_data)
 //-----------------------------------------------------------------------------------------------------------------------------
 sapp_desc sokol_main(int argc, char* argv[])
 {
-    (void) argc;
-    (void) argv;
+    for(int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "-headless") == 0)
+            exit(headless_run(argc, argv));
+    }
 
     struct linear_allocator arena;
     if (!linear_init(&arena, 64 * 1024))

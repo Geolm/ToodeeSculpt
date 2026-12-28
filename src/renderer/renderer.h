@@ -58,6 +58,9 @@ void renderer_resize(struct renderer* r, uint32_t framebuffer_width, uint32_t fr
 vec2 renderer_framebuffer_to_canvas(struct renderer* r, vec2 framebuffer_pos);
 void renderer_begin_frame(struct renderer* r);
 void renderer_end_frame(struct renderer* r);
+// Captures the current frame into out_pixels (framebuffer_width * framebuffer_height * 4 BGRA bytes).
+// Must be called after renderer_end_frame and before renderer_flush.
+void renderer_take_screenshot(struct renderer* r, void* out_pixels);
 void renderer_flush(struct renderer* r, void* drawable);
 void renderer_terminate(struct renderer* r);
 

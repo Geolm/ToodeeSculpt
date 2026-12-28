@@ -111,5 +111,6 @@ uint32_t undo_get_num_states(struct undo_context* context)
 void undo_terminate(struct undo_context* context)
 {
     free(context->states);
+    free(context->buffer);
     free(context);
 }

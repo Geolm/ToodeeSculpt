@@ -135,5 +135,5 @@ packed_color palette_ramp(const packed_color* palette, uint32_t num_palette_entr
     // clamp t
     t = fmaxf(fminf(t, 1.f), 0.f);
     uint32_t index = ((float)num_palette_entries) * t;
-    return (palette[index] & 0x00ffffff) | (alpha<<24);
+    return (palette[index] & 0x00ffffff) | ((uint32_t)alpha<<24);
 }
