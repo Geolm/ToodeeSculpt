@@ -1,61 +1,57 @@
 #define SOKOL_METAL
 #include "../third_party/sokol_app.h"
 
-#include "App.h"
+#include "app.h"
 #include "system/log.h"
 #include "renderer/renderer.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
-#include "../third_party/vmem.h"
-#ifdef __cplusplus
-}
-#endif
 
 #include <stdlib.h>
+#include <string.h>
+
+#include "../third_party/vmem.h"
 
 struct app_context
 {
     struct linear_allocator alloc;
-    App app;
-    bool in_frame {false};
+    struct app app;
+    bool in_frame;
 };
 
 //-----------------------------------------------------------------------------------------------------------------------------
 static void init_userdata(void* user_data)
 {
-    app_context* context = (app_context*) user_data;
+    struct app_context* context = (struct app_context*) user_data;
     sapp_environment env = sapp_get_environment();
     log_info("screen resolution is %dx%d", sapp_width(), sapp_height());
-    context->app.Init((void*)env.metal.device, (uint32_t)sapp_width(), (uint32_t)sapp_height());
+    app_init(&context->app, (void*)env.metal.device, (uint32_t)sapp_width(), (uint32_t)sapp_height());
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
 static void frame_userdata(void* user_data)
 {
-    app_context* context = (app_context*) user_data;
+    struct app_context* context = (struct app_context*) user_data;
     if (context->in_frame)
         return;
 
     context->in_frame = true;
     sapp_swapchain sc = sapp_acquire_swapchain();
     if (!sc.invalid)
-        context->app.Update((void*)sc.metal.current_drawable);
+        app_update(&context->app, (void*)sc.metal.current_drawable);
     context->in_frame = false;
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
 static void cleanup_userdata(void* user_data)
 {
-    app_context* context = (app_context*) user_data;
-    context->app.Terminate();
+    struct app_context* context = (struct app_context*) user_data;
+    app_terminate(&context->app);
     linear_release(&context->alloc);
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
 static void event_userdata(const sapp_event* ev, void* user_data)
 {
-    app_context* context = (app_context*) user_data;
+    struct app_context* context = (struct app_context*) user_data;
     if (context->in_frame)
         return;
 
@@ -64,30 +60,30 @@ static void event_userdata(const sapp_event* ev, void* user_data)
     case SAPP_EVENTTYPE_KEY_DOWN:
         if (ev->key_code == SAPP_KEYCODE_Q && ev->modifiers == SAPP_MODIFIER_SUPER)
             sapp_request_quit();
-        context->app.OnKeyEvent((int)ev->key_code, 1, ev->modifiers);
+        app_on_key_event(&context->app, (int)ev->key_code, 1, ev->modifiers);
         break;
     case SAPP_EVENTTYPE_KEY_UP:
-        context->app.OnKeyEvent((int)ev->key_code, 0, ev->modifiers);
+        app_on_key_event(&context->app, (int)ev->key_code, 0, ev->modifiers);
         break;
     case SAPP_EVENTTYPE_CHAR:
-        context->app.OnChar(ev->char_code);
+        app_on_char(&context->app, ev->char_code);
         break;
     case SAPP_EVENTTYPE_MOUSE_MOVE:
-        context->app.OnMouseMove(renderer_framebuffer_to_canvas(context->app.GetRenderer(), (vec2) {ev->mouse_x, ev->mouse_y}));
+        app_on_mouse_move(&context->app, renderer_framebuffer_to_canvas(app_get_renderer(&context->app), (vec2) {ev->mouse_x, ev->mouse_y}));
         break;
     case SAPP_EVENTTYPE_MOUSE_DOWN:
-        context->app.OnMouseMove(renderer_framebuffer_to_canvas(context->app.GetRenderer(), (vec2) {ev->mouse_x, ev->mouse_y}));
-        context->app.OnMouseButton((int)ev->mouse_button, 1, ev->modifiers);
+        app_on_mouse_move(&context->app, renderer_framebuffer_to_canvas(app_get_renderer(&context->app), (vec2) {ev->mouse_x, ev->mouse_y}));
+        app_on_mouse_button(&context->app, (int)ev->mouse_button, 1, ev->modifiers);
         break;
     case SAPP_EVENTTYPE_MOUSE_UP:
-        context->app.OnMouseMove(renderer_framebuffer_to_canvas(context->app.GetRenderer(), (vec2) {ev->mouse_x, ev->mouse_y}));
-        context->app.OnMouseButton((int)ev->mouse_button, 0, ev->modifiers);
+        app_on_mouse_move(&context->app, renderer_framebuffer_to_canvas(app_get_renderer(&context->app), (vec2) {ev->mouse_x, ev->mouse_y}));
+        app_on_mouse_button(&context->app, (int)ev->mouse_button, 0, ev->modifiers);
         break;
     case SAPP_EVENTTYPE_MOUSE_SCROLL:
-        context->app.OnMouseScroll(ev->scroll_x, ev->scroll_y);
+        app_on_mouse_scroll(&context->app, ev->scroll_x, ev->scroll_y);
         break;
     case SAPP_EVENTTYPE_RESIZED:
-        context->app.OnWindowResize((uint32_t)ev->framebuffer_width, (uint32_t)ev->framebuffer_height);
+        app_on_window_resize(&context->app, (uint32_t)ev->framebuffer_width, (uint32_t)ev->framebuffer_height);
         break;
     default:
         break;
@@ -104,10 +100,11 @@ sapp_desc sokol_main(int argc, char* argv[])
     if (!linear_init(&arena, 64 * 1024))
         exit(EXIT_FAILURE);
 
-    app_context* context = (app_context*) linear_alloc(&arena, sizeof(app_context));
-    if (context == nullptr)
+    struct app_context* context = (struct app_context*) linear_alloc(&arena, sizeof(struct app_context));
+    if (context == NULL)
         exit(EXIT_FAILURE);
 
+    memset(context, 0, sizeof(*context));
     context->alloc = arena;
 
     return (sapp_desc)

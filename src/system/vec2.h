@@ -116,18 +116,4 @@ static inline bool vec2_colinear(vec2 a, vec2 b, vec2 c, float epsilon)
     return fabsf(vec2_signed_area(a, b, c)) < vec2_relative_epsilon(vec2_max3(a, b, c), epsilon);
 }
 
-#ifdef __cplusplus
-
-static inline void operator+= (vec2& a, vec2 b) {a = vec2_add(a, b);}
-static inline void operator-= (vec2& a, vec2 b) {a = vec2_sub(a, b);}
-static inline void operator*= (vec2& a, vec2 b) {a = vec2_mul(a, b);}
-static inline void operator*= (vec2& a, float scale) {a = vec2_scale(a, scale);}
-static inline vec2 operator+ (vec2 a, vec2 b) {return vec2_add(a, b);}
-static inline vec2 operator- (vec2 a, vec2 b) {return vec2_sub(a, b);}
-static inline vec2 operator* (vec2 a, vec2 b) {return vec2_mul(a, b);}
-static inline vec2 operator* (vec2 a, float scale) {return vec2_scale(a, scale);}
-static inline bool operator!= (vec2 a, vec2 b) {return !vec2_equal(a, b);}
-
-#endif // __cplusplus
-
-#endif 
+#endif

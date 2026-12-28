@@ -6,15 +6,15 @@
 
 struct renderer
 {
-    struct onedraw* od {nullptr};
-    uint32_t framebuffer_width {0};
-    uint32_t framebuffer_height {0};
-    float canvas_height {RENDERER_CANVAS_HEIGHT};
-    uint32_t clip_depth {0};
-    float clip_min_x {0.f};
-    float clip_min_y {0.f};
-    float clip_max_x {0.f};
-    float clip_max_y {0.f};
+    struct onedraw* od;
+    uint32_t framebuffer_width;
+    uint32_t framebuffer_height;
+    float canvas_height;
+    uint32_t clip_depth;
+    float clip_min_x;
+    float clip_min_y;
+    float clip_max_x;
+    float clip_max_y;
 };
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -26,15 +26,16 @@ static void renderer_log(const char* string)
 //----------------------------------------------------------------------------------------------------------------------------
 struct renderer* renderer_init(struct linear_allocator* alloc, void* device, uint32_t framebuffer_width, uint32_t framebuffer_height)
 {
-    renderer* r = (renderer*) linear_alloc(alloc, sizeof(renderer));
-    if (r == nullptr)
-        return nullptr;
+    struct renderer* r = (struct renderer*) linear_alloc(alloc, sizeof(struct renderer));
+    if (r == NULL)
+        return NULL;
 
     memset(r, 0, sizeof(*r));
+    r->canvas_height = RENDERER_CANVAS_HEIGHT;
 
     void* buffer = linear_alloc(alloc, od_min_memory_size());
-    if (buffer == nullptr)
-        return nullptr;
+    if (buffer == NULL)
+        return NULL;
 
     onedraw_def def =
     {
@@ -47,8 +48,8 @@ struct renderer* renderer_init(struct linear_allocator* alloc, void* device, uin
     };
 
     r->od = od_init(&def);
-    if (r->od == nullptr)
-        return nullptr;
+    if (r->od == NULL)
+        return NULL;
 
     od_set_canvas(r->od, 0.f, 0.f, RENDERER_CANVAS_WIDTH, RENDERER_CANVAS_HEIGHT);
     renderer_resize(r, framebuffer_width, framebuffer_height);
@@ -101,7 +102,7 @@ void renderer_flush(struct renderer* r, void* drawable)
 //----------------------------------------------------------------------------------------------------------------------------
 void renderer_terminate(struct renderer* r)
 {
-    if (r->od != nullptr)
+    if (r->od != NULL)
         od_terminate(r->od);
 }
 

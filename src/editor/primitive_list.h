@@ -5,6 +5,8 @@
 #include "../system/serializer.h"
 #include "../system/aabb.h"
 
+#define PRIMITIVE_LIST_CAPACITY (512)
+
 struct primitive;
 
 #ifdef __cplusplus

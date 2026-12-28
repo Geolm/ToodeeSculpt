@@ -3,10 +3,10 @@
 
 #include <stdint.h>
 
-static constexpr const uint32_t TDS_FOURCC = 0x32534446;    // 2SDF
-static constexpr const uint16_t TDS_MAJOR = 2;
-static constexpr const uint16_t TDS_MINOR = 9;
-static constexpr const long TDS_FILE_MAXSIZE = (1<<16);
+#define TDS_FOURCC (0x32534446u)    // 2SDF
+#define TDS_MAJOR (2)
+#define TDS_MINOR (9)
+#define TDS_FILE_MAXSIZE (1 << 16)
 
 static inline bool tds_normalizion_support(uint16_t major, uint16_t minor) {return (major>=2) && (minor>=2);}
 

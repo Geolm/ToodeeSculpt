@@ -29,17 +29,17 @@ add_custom_command(
 # --- Build ToodeeSculpt ---
 
 add_executable(ToodeeSculpt
-./src/App.cpp
-./src/Icons.c
-./src/main.cpp
+./src/app.c
+./src/icons.c
+./src/main.c
 ./src/sokol_app.mm
-./src/MouseCursors.cpp
-./src/editor/Editor.cpp
+./src/mouse_cursors.c
+./src/editor/editor.c
 ./src/editor/export.c
 ./src/editor/primitive.c
 ./src/editor/primitive_list.c
-./src/editor/PrimitiveEditor.cpp
-./src/renderer/Renderer.cpp
+./src/editor/primitive_editor.c
+./src/renderer/Renderer.c
 ./src/ui/ui.c
 ./src/ui/ui_draw.c
 ./src/ui/ui_chrome.c

@@ -221,6 +221,101 @@ SUITE(primitive_suite)
     RUN_TEST(primitive_deserialize_without_name_stays_unnamed);
 }
 
+static void make_disc_at(struct primitive* p, float x)
+{
+    color4f color = { .red = 1.f, .green = 1.f, .blue = 1.f, .alpha = 1.f };
+    primitive_init(p, shape_disc, color, 10.f, 0.f);
+    primitive_set_points(p, 0, (vec2) { x, 0.f });
+}
+
+TEST plist_push_drops_beyond_capacity(void)
+{
+    plist_init(PRIMITIVE_LIST_CAPACITY);
+    struct primitive disc;
+    for(uint32_t i = 0; i < PRIMITIVE_LIST_CAPACITY; ++i)
+    {
+        make_disc_at(&disc, (float)i);
+        plist_push(&disc);
+    }
+    ASSERT_EQ(PRIMITIVE_LIST_CAPACITY, plist_size());
+    make_disc_at(&disc, -1.f);
+    plist_push(&disc);
+    ASSERT_EQ(PRIMITIVE_LIST_CAPACITY, plist_size());
+    ASSERT(plist_get(0)->m_Points[0].x == 0.f);
+    plist_terminate();
+    PASS();
+}
+
+TEST plist_resize_clamps_to_capacity(void)
+{
+    plist_init(16);
+    plist_resize(10000);
+    ASSERT_EQ(PRIMITIVE_LIST_CAPACITY, plist_size());
+    plist_resize(3);
+    ASSERT_EQ(3, plist_size());
+    plist_terminate();
+    PASS();
+}
+
+TEST plist_insert_at_end_and_erase_shifts(void)
+{
+    plist_init(16);
+    struct primitive disc;
+    make_disc_at(&disc, 0.f);
+    plist_push(&disc);
+    make_disc_at(&disc, 1.f);
+    plist_push(&disc);
+    make_disc_at(&disc, 2.f);
+    plist_push(&disc);
+    make_disc_at(&disc, 9.f);
+    plist_insert(3, &disc);
+    ASSERT_EQ(4, plist_size());
+    ASSERT(plist_get(3)->m_Points[0].x == 9.f);
+    make_disc_at(&disc, 8.f);
+    plist_insert(0, &disc);
+    ASSERT_EQ(5, plist_size());
+    ASSERT(plist_get(0)->m_Points[0].x == 8.f);
+    ASSERT(plist_get(1)->m_Points[0].x == 0.f);
+    plist_erase(1);
+    ASSERT_EQ(4, plist_size());
+    ASSERT(plist_get(0)->m_Points[0].x == 8.f);
+    ASSERT(plist_get(1)->m_Points[0].x == 1.f);
+    plist_terminate();
+    PASS();
+}
+
+TEST plist_deserialize_clamps_oversized_file(void)
+{
+    uint8_t buffer[32768];
+    serializer_context serializer;
+    serializer_init(&serializer, buffer, sizeof(buffer));
+    serializer_write_size_t(&serializer, 514);
+    struct primitive disc;
+    for(uint32_t i = 0; i < 514; ++i)
+    {
+        make_disc_at(&disc, (float)i);
+        primitive_serialize(&disc, &serializer);
+    }
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+
+    plist_init(16);
+    serializer_init(&serializer, buffer, serializer_get_position(&serializer));
+    plist_deserialize(&serializer, 2, 9, false, NULL);
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+    ASSERT_EQ(PRIMITIVE_LIST_CAPACITY, plist_size());
+    ASSERT(plist_get(511)->m_Points[0].x == 511.f);
+    plist_terminate();
+    PASS();
+}
+
+SUITE(plist_suite)
+{
+    RUN_TEST(plist_push_drops_beyond_capacity);
+    RUN_TEST(plist_resize_clamps_to_capacity);
+    RUN_TEST(plist_insert_at_end_and_erase_shifts);
+    RUN_TEST(plist_deserialize_clamps_oversized_file);
+}
+
 GREATEST_MAIN_DEFS();
 
 int main(int argc, char **argv)
@@ -228,6 +323,7 @@ int main(int argc, char **argv)
     GREATEST_MAIN_BEGIN();
     RUN_SUITE(color_suite);
     RUN_SUITE(primitive_suite);
+    RUN_SUITE(plist_suite);
     RUN_SUITE(ui_suite);
     GREATEST_MAIN_END();
 }

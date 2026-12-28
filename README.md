@@ -49,7 +49,6 @@ Currently, there is no plan to support another platform.
 
 ### Libraries used (in alphabetic particular order)
 
-* [convenient containers](https://github.com/JacksonAllan/CC)
 * [metal-cpp](https://developer.apple.com/metal/cpp/)
 * [Clay](https://github.com/niclasj/clay)
 * [nativefiledialog](https://github.com/mlabbe/nativefiledialog)

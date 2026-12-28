@@ -7,13 +7,46 @@
 #define SVDEF extern "C"
 #endif
 #include "../../third_party/sv.h"
-#include "primitive.h"
+#include "primitive_editor.h"
+
+#define POPUP_STRING_LENGTH (2048)
+
+struct editor
+{
+    struct primitive_editor m_PrimitiveEditor;
+    aabb m_Zone;
+    aabb m_ExternalZone;
+    struct undo_context* m_pUndoContext;
+
+    int m_SnapToGrid;
+    int m_ShowGrid;
+    float m_GridSubdivision;
+    int m_CullingDebug;
+    int m_AABBDebug;
+    int m_LogLevel;
+    int m_LogLevelCombo;
+    int m_WindowDebugOpen;
+
+    const char* m_pFolderPath;
+
+    bool m_PopupOpen;
+    char m_PopupTitle[POPUP_STRING_LENGTH];
+    uint32_t m_PopupTitleLength;
+    char m_PopupMessage[POPUP_STRING_LENGTH];
+    uint32_t m_PopupMessageLength;
+};
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// C view of the Editor, used by the Clay chrome. `editor` is an opaque Editor* owned by App.
+void editor_init(struct editor* self, aabb zone, const char* folder_path);
+void editor_terminate(struct editor* self);
+void editor_draw(struct editor* self, struct renderer* context);
+void editor_on_key_event(struct editor* self, int key, int action, uint32_t mods);
+void editor_on_mouse_move(struct editor* self, vec2 pos);
+void editor_on_mouse_button(struct editor* self, int button, int action, uint32_t mods);
+
 float editor_get_smooth_blend(void* editor);
 void editor_set_smooth_blend(void* editor, float value);
 bool editor_get_global_outline(void* editor);
