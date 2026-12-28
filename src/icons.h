@@ -26,16 +26,10 @@ enum icon_type
     ICON_TRAPEZOID
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 struct renderer;
 
 void DrawIcon(struct renderer* r, aabb box, enum icon_type icon, draw_color primary_color, draw_color secondary_color, float time_in_second);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

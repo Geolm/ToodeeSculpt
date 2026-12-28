@@ -2,9 +2,6 @@
 
 struct ui_context;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 // Fixed chrome geometry, also used by App to derive the edition zone.
 #define UI_MENUBAR_HEIGHT (64.f)
@@ -18,6 +15,3 @@ extern "C" {
 // positive when scrolling up.
 void ui_draw_chrome(struct ui_context* ui, float delta_time, float scroll_x, float scroll_y, void* editor);
 
-#ifdef __cplusplus
-}
-#endif

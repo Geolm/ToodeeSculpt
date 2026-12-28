@@ -2,9 +2,6 @@
 #define __PRIMITIVE_BASE__H__
 
 #include <assert.h>
-#ifdef __cplusplus
-#define SVDEF extern "C"
-#endif
 #include "../../third_party/sv.h"
 #include "../system/aabb.h"
 #include "../system/color.h"
@@ -72,9 +69,6 @@ struct primitive
 
 extern struct palette primitive_palette;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 struct renderer;
 
@@ -98,9 +92,6 @@ void primitive_draw_selected(struct primitive* p, struct renderer* gfx_context, 
 void primitive_draw_aabb(struct primitive* p, struct renderer* gfx_context, draw_color color);
 void primitive_draw_spline(struct renderer* gfx_context, const vec2* points, uint32_t num_points, float thickness, draw_color color);
 
-#ifdef __cplusplus
-}
-#endif
 
 //----------------------------------------------------------------------------------------------------------------------------
 static inline uint32_t primitive_get_num_points(enum primitive_shape shape)

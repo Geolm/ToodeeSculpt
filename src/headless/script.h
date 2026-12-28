@@ -53,16 +53,10 @@ struct script_step
     char path[SCRIPT_PATH_MAX];
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 // Parses a script JSON document into a caller-provided step array.
 // Returns false on any syntax or validation error.
 bool script_parse(char* json, size_t length, struct script_step* steps, uint32_t* out_count);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

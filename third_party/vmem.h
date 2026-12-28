@@ -37,6 +37,8 @@
 //
 //     #include "vmem.h"   // every other file: declarations only
 //
+// Usable from C++ as well: the public declarations and definitions use C linkage under __cplusplus.
+//
 // Standalone (POSIX mmap), no dependencies, nothing to link: the public functions are
 // ordinary functions provided by the translation unit that compiles the section.
 //
@@ -88,7 +90,7 @@
 #define __unsafe_forge_bidi_indexable(T, P, S) ((T)(P))
 #endif
 
-#define VMEM_VERSION "1.1.0"
+#define VMEM_VERSION "1.2.0"
 
 // VMEM_DEF is extern in declaration-only translation units and nothing in the one that
 // compiles the implementation section at the bottom of this file.
@@ -96,6 +98,10 @@
 #define VMEM_DEF
 #else
 #define VMEM_DEF extern
+#endif
+
+#ifdef __cplusplus
+extern "C" {
 #endif
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -164,6 +170,10 @@ VMEM_DEF void stack_reset(struct stack_allocator* s);
 VMEM_DEF bool stack_release(struct stack_allocator* s);
 VMEM_DEF void stack_free(struct stack_allocator* s);
 
+#ifdef __cplusplus
+}
+#endif
+
 #endif // VMEM_H
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -173,6 +183,10 @@ VMEM_DEF void stack_free(struct stack_allocator* s);
 //     #include "vmem.h"
 //
 #ifdef VMEM_IMPLEMENTATION
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #include <stdio.h>
 #include <string.h>
@@ -622,5 +636,9 @@ void stack_free(struct stack_allocator* s)
     s->peak = 0;
     s->corrupt = false;
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif // VMEM_IMPLEMENTATION

@@ -12,9 +12,6 @@
 
 struct undo_context;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 // allocate structures and buffer
 struct undo_context* undo_init(size_t buffer_size, uint32_t max_states_count);
@@ -36,8 +33,5 @@ uint32_t undo_get_num_states(struct undo_context* context);
 // free memory
 void undo_terminate(struct undo_context* context);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

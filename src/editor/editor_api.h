@@ -3,9 +3,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#ifdef __cplusplus
-#define SVDEF extern "C"
-#endif
 #include "../../third_party/sv.h"
 #include "primitive_editor.h"
 
@@ -36,9 +33,6 @@ struct editor
     uint32_t m_PopupMessageLength;
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 void editor_init(struct editor* self, aabb zone, const char* folder_path);
 void editor_terminate(struct editor* self);
@@ -97,8 +91,5 @@ void editor_delete(void* editor);
 void editor_copy(void* editor);
 void editor_paste(void* editor);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

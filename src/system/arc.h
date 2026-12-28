@@ -3,9 +3,6 @@
 
 #include "aabb.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 struct arc
 {
@@ -27,8 +24,5 @@ aabb aabb_from_pie(vec2 center, vec2 direction, float radius, float aperture);
 
 
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

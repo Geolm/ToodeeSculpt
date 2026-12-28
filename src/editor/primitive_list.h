@@ -9,9 +9,6 @@
 
 struct primitive;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 void plist_init(uint32_t reservation);
 struct primitive* plist_get(uint32_t index);
@@ -28,9 +25,6 @@ void plist_export(float smooth_blend, const aabb* edition_zone);
 void plist_terminate(void);
 
 
-#ifdef __cplusplus
-}
-#endif
 
 
 

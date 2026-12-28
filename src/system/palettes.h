@@ -35,9 +35,6 @@ struct palette
     uint32_t num_entries;
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 void palette_default(struct palette* output);
 
@@ -49,8 +46,5 @@ void palette_deserialize(serializer_context* context, struct palette* p);
 
 void palette_free(struct palette* p);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif // __PALETTES_H

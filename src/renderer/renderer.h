@@ -4,13 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "../../third_party/onedraw/onedraw.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 #include "../../third_party/vmem.h"
-#ifdef __cplusplus
-}
-#endif
 #include "../system/aabb.h"
 #include "../system/vec2.h"
 
@@ -49,9 +43,6 @@ static inline draw_color draw_color_from_float(float red, float green, float blu
 
 struct renderer;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 struct renderer* renderer_init(struct linear_allocator* alloc, void* device, uint32_t framebuffer_width, uint32_t framebuffer_height);
 void renderer_resize(struct renderer* r, uint32_t framebuffer_width, uint32_t framebuffer_height);
@@ -101,8 +92,5 @@ float renderer_text_width_view(struct renderer* r, const char* text, size_t leng
 float renderer_text_line_height(struct renderer* r, enum od_font font, float size);
 void renderer_draw_text_view(struct renderer* r, float x, float y, const char* text, size_t length, enum od_font font, float size, draw_color color);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

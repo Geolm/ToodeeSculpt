@@ -5,9 +5,6 @@
 #include "arc.h"
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #define BIARC_SPLINE_MAX_POINT (256)
 
@@ -46,9 +43,6 @@ uint32_t biarc_spline(vec2 const* points, uint32_t num_points, struct arc* arcs)
 // returns the guess tangent for the point at [index], tangent is simply based on neighbors points and distance
 float initial_tangent_guess(const vec2* points, uint32_t num_points, uint32_t index);
 
-#ifdef __cplusplus
-}
-#endif
 
 
 #endif

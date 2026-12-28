@@ -28,9 +28,6 @@ typedef struct
 typedef uint32_t packed_color;
 
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 bool color4f_similar(color4f const* a, color4f const* b, float epsilon);
 color4f unpacked_color(packed_color color);
@@ -46,8 +43,5 @@ static inline uint8_t packed_color_get_red(packed_color color) {return (uint8_t)
 static inline uint8_t packed_color_get_blue(packed_color color) {return (uint8_t)((color>>16)&0xff);}
 static inline uint8_t packed_color_get_alpha(packed_color color) {return (uint8_t)((color>>24)&0xff);}
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

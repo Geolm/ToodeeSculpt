@@ -4,9 +4,6 @@
 #include "../../third_party/clay.h"
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 struct renderer;
 
@@ -27,8 +24,5 @@ struct ui_context
 void ui_bind_measure_function(struct renderer* renderer);
 void ui_render_commands(struct renderer* renderer, Clay_RenderCommandArray commands);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

@@ -13,15 +13,9 @@ enum mouse_cursor_type
     mouse_cursor_count
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 void mouse_cursor_set(enum mouse_cursor_type cursor);
 void mouse_cursor_default(void);
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif

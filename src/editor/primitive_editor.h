@@ -66,9 +66,6 @@ struct primitive_editor
     struct primitive m_CopiedPrimitive;
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 void primitive_editor_init(struct primitive_editor* self, aabb zone, struct undo_context* undo);
 void primitive_editor_terminate(struct primitive_editor* self);
@@ -92,9 +89,6 @@ void primitive_editor_move_layer_up(struct primitive_editor* self);
 void primitive_editor_move_layer_down(struct primitive_editor* self);
 void primitive_editor_commit_selected(struct primitive_editor* self);
 
-#ifdef __cplusplus
-}
-#endif
 
 static inline bool primitive_editor_selected_primitive_valid(struct primitive_editor const* self)
 {
