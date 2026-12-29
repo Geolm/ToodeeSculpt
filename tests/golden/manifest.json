@@ -6,6 +6,7 @@
         { "script": "spline_arc.json", "golden": "spline_arc.png", "min_psnr": 35.0 },
         { "script": "selection.json", "golden": "selection.png", "min_psnr": 35.0 },
         { "script": "grid.json", "golden": "grid.png", "min_psnr": 35.0 },
-        { "script": "hollow_box.json", "golden": "hollow_box.png", "min_psnr": 35.0 }
+        { "script": "hollow_box.json", "golden": "hollow_box.png", "min_psnr": 35.0 },
+        { "script": "marquee_highlight.json", "golden": "marquee_highlight.png", "min_psnr": 35.0 }
     ]
 }

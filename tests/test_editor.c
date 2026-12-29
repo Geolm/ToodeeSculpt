@@ -21,6 +21,23 @@ static void move_to(struct editor* e, float x, float y)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
+static void click_with_mods(struct editor* e, float x, float y, uint32_t mods)
+{
+    move_to(e, x, y);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 1, mods);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void drag_with_mods(struct editor* e, float x0, float y0, float x1, float y1, uint32_t mods)
+{
+    move_to(e, x0, y0);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 1, mods);
+    move_to(e, x1, y1);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
 static void ctrl_drag(struct editor* e, float x0, float y0, float x1, float y1)
 {
     move_to(e, x0, y0);
@@ -445,6 +462,111 @@ TEST editor_grid_snap_rounds_click_positions(void)
     PASS();
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_cmd_click_toggles_multiple_selection(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    create_disc(&e, 600.f, 400.f, 30.f);
+    create_disc(&e, 900.f, 400.f, 30.f);
+
+    click_with_mods(&e, 600.f, 400.f, SAPP_MODIFIER_SUPER);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+    ASSERT(editor_is_index_selected(&e, 0));
+    ASSERT(editor_is_index_selected(&e, 1));
+    ASSERT(editor_get_selected_primitive(&e) == NULL);
+
+    click_with_mods(&e, 900.f, 400.f, SAPP_MODIFIER_SUPER);
+    ASSERT_EQ(1, editor_get_selection_count(&e));
+    ASSERT_EQ(0, editor_get_selected_index(&e));
+
+    click_with_mods(&e, 900.f, 400.f, SAPP_MODIFIER_SUPER);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+    click(&e, 900.f, 400.f);
+    ASSERT_EQ(1, editor_get_selection_count(&e));
+    ASSERT_EQ(1, editor_get_selected_index(&e));
+
+    click(&e, 1400.f, 900.f);
+    ASSERT_EQ(0, editor_get_selection_count(&e));
+    ASSERT(!editor_has_selection(&e));
+    editor_terminate(&e);
+    PASS();
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_marquee_selects_contained_shapes(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    create_disc(&e, 500.f, 300.f, 20.f);
+    create_disc(&e, 800.f, 300.f, 20.f);
+    create_disc(&e, 1200.f, 900.f, 20.f);
+
+    move_to(&e, 400.f, 200.f);
+    editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 1, 0);
+    move_to(&e, 1000.f, 500.f);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+    editor_draw(&e, NULL);
+    editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+    ASSERT(editor_is_index_selected(&e, 0));
+    ASSERT(editor_is_index_selected(&e, 1));
+    ASSERT(!editor_is_index_selected(&e, 2));
+
+    drag_with_mods(&e, 1000.f, 500.f, 400.f, 200.f, 0);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+
+    drag_with_mods(&e, 400.f, 200.f, 500.f, 300.f, 0);
+    ASSERT_EQ(0, editor_get_selection_count(&e));
+    editor_terminate(&e);
+    PASS();
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_moves_and_undoes_multiple_selection(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    create_disc(&e, 600.f, 400.f, 30.f);
+    create_disc(&e, 900.f, 400.f, 30.f);
+    click_with_mods(&e, 600.f, 400.f, SAPP_MODIFIER_SUPER);
+    vec2 first_position = plist_get(0)->points[0];
+    vec2 second_position = plist_get(1)->points[0];
+
+    drag_with_mods(&e, 600.f, 400.f, 620.f, 430.f, 0);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+    ASSERT(vec2_equal(plist_get(0)->points[0], (vec2) {620.f, 430.f}));
+    ASSERT(vec2_equal(plist_get(1)->points[0], (vec2) {920.f, 430.f}));
+
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_EQ(2, editor_get_selection_count(&e));
+    ASSERT(vec2_equal(plist_get(0)->points[0], first_position));
+    ASSERT(vec2_equal(plist_get(1)->points[0], second_position));
+    editor_terminate(&e);
+    PASS();
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_alt_drag_duplicates_shape(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    create_disc(&e, 700.f, 400.f, 30.f);
+
+    drag_with_mods(&e, 700.f, 400.f, 720.f, 420.f, SAPP_MODIFIER_ALT);
+    ASSERT_EQ(2, editor_get_primitive_count(&e));
+    ASSERT(vec2_equal(plist_get(0)->points[0], (vec2) {700.f, 400.f}));
+    ASSERT(vec2_equal(plist_get(1)->points[0], (vec2) {720.f, 420.f}));
+
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_EQ(2, editor_get_primitive_count(&e));
+    ASSERT(vec2_equal(plist_get(1)->points[0], (vec2) {700.f, 400.f}));
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_EQ(1, editor_get_primitive_count(&e));
+    editor_terminate(&e);
+    PASS();
+}
+
 SUITE(editor_suite)
 {
     RUN_TEST(editor_creates_disc);
@@ -463,5 +585,9 @@ SUITE(editor_suite)
     RUN_TEST(editor_grid_snap_rounds_click_positions);
     RUN_TEST(editor_rotates_selected_triangle);
     RUN_TEST(editor_scales_selected_box);
+    RUN_TEST(editor_cmd_click_toggles_multiple_selection);
+    RUN_TEST(editor_marquee_selects_contained_shapes);
+    RUN_TEST(editor_moves_and_undoes_multiple_selection);
+    RUN_TEST(editor_alt_drag_duplicates_shape);
     RUN_TEST(editor_facade_getters_and_setters);
 }

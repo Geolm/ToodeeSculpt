@@ -108,29 +108,54 @@ void plist_serialize(serializer_context* context, bool normalization, const aabb
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------
-void plist_deserialize(serializer_context* context, uint16_t major, uint16_t minor, bool normalization, const aabb* edition_zone)
+// ----------------------------------------------------------------------------------------------------------------------------
+static bool plist_shape_supported(enum primitive_shape shape, uint16_t minor)
+{
+    // Legacy capsules and three-point curves are not supported by the current editor.
+    if (shape == shape_uneven_capsule || (shape == shape_spline && minor < 3))
+        return false;
+    return primitive_get_num_points(shape) > 0;
+}
+
+// ----------------------------------------------------------------------------------------------------------------------------
+bool plist_deserialize_filtered(serializer_context* context, uint16_t major, uint16_t minor, bool normalization, const aabb* edition_zone)
 {
     size_t array_size = serializer_read_size_t(context);
     log_debug("%d primitives found", array_size);
 
-    plist_resize((uint32_t)array_size);
-    uint32_t stored = plist_size();
-    struct primitive scratch;
-    for(uint32_t i=0; i<array_size; ++i)
+    bool discarded = false;
+    plist_clear();
+    for (size_t i = 0; i < array_size; ++i)
     {
-        struct primitive* p = (i < stored) ? plist_get(i) : &scratch;
-        primitive_deserialize(p, context, major, minor);
+        struct primitive scratch;
+        memset(&scratch, 0, sizeof(scratch));
+        primitive_deserialize(&scratch, context, major, minor);
+        if (!plist_shape_supported(scratch.shape, minor))
+        {
+            discarded = true;
+            continue;
+        }
         if (normalization)
-            primitive_expand(p, edition_zone);
-        primitive_update_aabb(p);
+            primitive_expand(&scratch, edition_zone);
+        primitive_update_aabb(&scratch);
+        if (plist_size() < PRIMITIVE_LIST_CAPACITY)
+            plist_push(&scratch);
+        else
+            discarded = true;
     }
-    for(uint32_t i=0; i<stored; ++i)
+    for (uint32_t i = 0; i < plist_size(); ++i)
     {
         struct primitive* p = plist_get(i);
         if (p->name_length == 0)
             primitive_assign_unique_name(p);
     }
+    return discarded;
+}
+
+// ----------------------------------------------------------------------------------------------------------------------------
+void plist_deserialize(serializer_context* context, uint16_t major, uint16_t minor, bool normalization, const aabb* edition_zone)
+{
+    (void)plist_deserialize_filtered(context, major, minor, normalization, edition_zone);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

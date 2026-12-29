@@ -47,6 +47,8 @@ void editor_set_global_outline(void* editor, bool enabled);
 void editor_commit_scene(void* editor);
 bool editor_is_idle(void* editor);
 bool editor_has_selection(void* editor);
+uint32_t editor_get_selection_count(void* editor);
+bool editor_is_index_selected(void* editor, uint32_t index);
 void editor_start_new_shape(void* editor, enum primitive_shape shape);
 void editor_start_scale(void* editor);
 void editor_start_rotate(void* editor);

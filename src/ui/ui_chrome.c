@@ -332,6 +332,7 @@ static void ui_declare_menu_section(struct ui_context* ui, void* editor)
 {
     if (ui->menu_open == 0)
         return;
+    bool single_selection = editor_get_selection_count(editor) == 1;
     CLAY({ .id = CLAY_ID("MenuSection"),
            .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(UI_ACTION_STRIP_HEIGHT) },
                        .padding = { 14, 14, 0, 0 },
@@ -350,8 +351,8 @@ static void ui_declare_menu_section(struct ui_context* ui, void* editor)
         else
         {
             if (ui_button(ui, CLAY_ID("MenuUndo"), SV("Undo"), true)) { editor_undo(editor); ui->menu_open = 0; }
-            if (ui_button(ui, CLAY_ID("MenuDelete"), SV("Delete"), true)) { editor_delete(editor); ui->menu_open = 0; }
-            if (ui_button(ui, CLAY_ID("MenuCopy"), SV("Copy"), true)) { editor_copy(editor); ui->menu_open = 0; }
+            if (ui_button(ui, CLAY_ID("MenuDelete"), SV("Delete"), single_selection)) { editor_delete(editor); ui->menu_open = 0; }
+            if (ui_button(ui, CLAY_ID("MenuCopy"), SV("Copy"), single_selection)) { editor_copy(editor); ui->menu_open = 0; }
             if (ui_button(ui, CLAY_ID("MenuPaste"), SV("Paste"), true)) { editor_paste(editor); ui->menu_open = 0; }
         }
     }
@@ -433,7 +434,6 @@ static void ui_declare_scene(struct ui_context* ui, void* editor)
 static void ui_declare_shapes(struct ui_context* ui, void* editor)
 {
     uint32_t count = editor_get_primitive_count(editor);
-    uint32_t selected = editor_get_selected_index(editor);
     if (count == 0)
     {
         ui_placeholder_text(SV("No shapes yet"));
@@ -442,7 +442,7 @@ static void ui_declare_shapes(struct ui_context* ui, void* editor)
     for (uint32_t index = count; index-- > 0;)
     {
         Clay_ElementId id = CLAY_IDI("ShapeRow", index);
-        bool is_selected = (index == selected);
+        bool is_selected = editor_is_index_selected(editor, index);
         bool hovered = Clay_PointerOver(id);
         String_View name = primitive_name(plist_get(index));
         if (name.count == 0)
@@ -493,7 +493,7 @@ static void ui_declare_left_panel(struct ui_context* ui, void* editor)
 //-----------------------------------------------------------------------------------------------------------------------------
 static void ui_declare_transform(struct ui_context* ui, void* editor)
 {
-    bool enabled = editor_has_selection(editor) && editor_is_idle(editor);
+    bool enabled = editor_get_selection_count(editor) == 1 && editor_is_idle(editor);
     CLAY({ .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(56) },
                        .childGap = 6,
                        .layoutDirection = CLAY_LEFT_TO_RIGHT } }) {
@@ -524,6 +524,12 @@ static bool ui_inspector_slider(struct ui_context* ui, void* editor, struct prim
 //-----------------------------------------------------------------------------------------------------------------------------
 static void ui_declare_inspector(struct ui_context* ui, void* editor)
 {
+    if (editor_get_selection_count(editor) > 1)
+    {
+        ui_placeholder_text(SV("Multiple shapes selected"));
+        return;
+    }
+
     struct primitive* selected = editor_get_selected_primitive(editor);
     if (selected == NULL)
     {

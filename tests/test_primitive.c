@@ -175,6 +175,23 @@ static void make_disc_at(struct primitive* p, float x)
     primitive_set_points(p, 0, (vec2) { x, 0.f });
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+static void write_legacy_primitive(serializer_context* serializer, enum primitive_shape shape, float x)
+{
+    vec2 points[3] = { {x, 0.f}, {x + 1.f, 0.f}, {x, 1.f} };
+    color4f color = { .red = 1.f, .green = 1.f, .blue = 1.f, .alpha = 1.f };
+    uint32_t dummy = 0;
+    serializer_write_blob(serializer, points, sizeof(points));
+    serializer_write_struct(serializer, shape);
+    serializer_write_float(serializer, 10.f);
+    if (shape == shape_uneven_capsule || shape == shape_trapezoid)
+        serializer_write_float(serializer, 2.f);
+    serializer_write_float(serializer, 0.f);
+    serializer_write_uint8_t(serializer, 0);
+    serializer_write_struct(serializer, dummy);
+    serializer_write_struct(serializer, color);
+}
+
 TEST plist_push_drops_beyond_capacity(void)
 {
     plist_init(PRIMITIVE_LIST_CAPACITY);
@@ -255,10 +272,39 @@ TEST plist_deserialize_clamps_oversized_file(void)
     PASS();
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST plist_deserialize_discards_unsupported_legacy_shapes(void)
+{
+    uint8_t buffer[4096];
+    serializer_context serializer;
+    serializer_init(&serializer, buffer, sizeof(buffer));
+    serializer_write_size_t(&serializer, 5);
+    write_legacy_primitive(&serializer, shape_disc, 0.f);
+    write_legacy_primitive(&serializer, shape_spline, 1.f);
+    write_legacy_primitive(&serializer, shape_uneven_capsule, 2.f);
+    write_legacy_primitive(&serializer, shape_invalid, 3.f);
+    write_legacy_primitive(&serializer, shape_disc, 4.f);
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+
+    plist_init(16);
+    serializer_init(&serializer, buffer, serializer_get_position(&serializer));
+    bool discarded = plist_deserialize_filtered(&serializer, 2, 2, false, NULL);
+    ASSERT(discarded);
+    ASSERT(serializer_get_status(&serializer) == serializer_no_error);
+    ASSERT_EQ(2, plist_size());
+    ASSERT_EQ(shape_disc, plist_get(0)->shape);
+    ASSERT_EQ(shape_disc, plist_get(1)->shape);
+    ASSERT_EQ(0.f, plist_get(0)->points[0].x);
+    ASSERT_EQ(4.f, plist_get(1)->points[0].x);
+    plist_terminate();
+    PASS();
+}
+
 SUITE(plist_suite)
 {
     RUN_TEST(plist_push_drops_beyond_capacity);
     RUN_TEST(plist_resize_clamps_to_capacity);
     RUN_TEST(plist_insert_at_end_and_erase_shifts);
     RUN_TEST(plist_deserialize_clamps_oversized_file);
+    RUN_TEST(plist_deserialize_discards_unsupported_legacy_shapes);
 }

@@ -38,12 +38,81 @@ void primitive_editor_new(struct primitive_editor* self)
     self->m_CurrentState = primitive_editor_idle;
     self->m_CurrentPoint = 0;
     self->m_SmoothBlend = VEC2_SQR2;
+    plist_clear();
     primitive_editor_set_selected_primitive(self, INVALID_INDEX);
     primitive_set_invalid(&self->m_CopiedPrimitive);
     self->m_pGrabbedPoint = NULL;
-    plist_clear();
-    self->m_MultipleSelectionCount = 0;
+    self->m_PressedPrimitiveIndex = INVALID_INDEX;
+    self->m_DragMoved = false;
     primitive_editor_undo_snapshot(self);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_sync_primary(struct primitive_editor* self)
+{
+    self->m_SelectedPrimitiveIndex = self->m_MultipleSelectionCount > 0 ? self->m_MultipleSelection[0] : INVALID_INDEX;
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static uint32_t primitive_editor_pick_primitive(struct primitive_editor const* self)
+{
+    for (uint32_t i = plist_size(); i > 0; --i)
+    {
+        uint32_t index = i - 1;
+        if (primitive_test_mouse_cursor(plist_get(index), self->m_MousePosition, true))
+            return index;
+    }
+    return INVALID_INDEX;
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_toggle_selection(struct primitive_editor* self, uint32_t index)
+{
+    if (index >= plist_size())
+        return;
+
+    for (uint32_t i = 0; i < self->m_MultipleSelectionCount; ++i)
+    {
+        if (self->m_MultipleSelection[i] == index)
+        {
+            for (uint32_t j = i + 1; j < self->m_MultipleSelectionCount; ++j)
+                self->m_MultipleSelection[j - 1] = self->m_MultipleSelection[j];
+            --self->m_MultipleSelectionCount;
+            primitive_editor_sync_primary(self);
+            return;
+        }
+    }
+
+    if (self->m_MultipleSelectionCount >= PRIMITIVE_LIST_CAPACITY)
+        return;
+    self->m_MultipleSelection[self->m_MultipleSelectionCount++] = index;
+    primitive_editor_sync_primary(self);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static aabb primitive_editor_marquee_box(struct primitive_editor const* self)
+{
+    return (aabb) { .min = vec2_min(self->m_StartingPoint, self->m_MousePosition),
+                    .max = vec2_max(self->m_StartingPoint, self->m_MousePosition) };
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static bool primitive_editor_aabb_contains(aabb outer, aabb inner)
+{
+    return inner.min.x >= outer.min.x && inner.min.y >= outer.min.y && inner.max.x <= outer.max.x && inner.max.y <= outer.max.y;
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_select_marquee(struct primitive_editor* self)
+{
+    aabb box = primitive_editor_marquee_box(self);
+    self->m_MultipleSelectionCount = 0;
+    for (uint32_t i = 0; i < plist_size(); ++i)
+    {
+        if (primitive_editor_aabb_contains(box, plist_get(i)->aabb))
+            self->m_MultipleSelection[self->m_MultipleSelectionCount++] = i;
+    }
+    primitive_editor_sync_primary(self);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -144,10 +213,24 @@ void primitive_editor_on_mouse_move(struct primitive_editor* self, vec2 pos)
     {
         if (!vec2_similar(self->m_MousePosition, self->m_Reference, 0.1f))
         {
-            primitive_translate(selected, vec2_sub(self->m_MousePosition, self->m_Reference));
-            primitive_update_aabb(selected);
+            if (self->m_MultipleSelectionCount > 1 && !self->m_DragMoved)
+                primitive_editor_undo_snapshot(self);
+            vec2 delta = vec2_sub(self->m_MousePosition, self->m_Reference);
+            for (uint32_t i = 0; i < self->m_MultipleSelectionCount; ++i)
+            {
+                struct primitive* primitive = plist_get(self->m_MultipleSelection[i]);
+                primitive_translate(primitive, delta);
+                primitive_update_aabb(primitive);
+            }
             self->m_Reference = self->m_MousePosition;
+            self->m_DragMoved = true;
         }
+    }
+    else if (self->m_CurrentState == primitive_editor_marquee_selecting)
+    {
+        if (!vec2_similar(self->m_MousePosition, self->m_StartingPoint, 0.1f))
+            self->m_DragMoved = true;
+        primitive_editor_select_marquee(self);
     }
     else if (self->m_CurrentState == primitive_editor_rotating_primitive)
     {
@@ -168,47 +251,6 @@ void primitive_editor_on_mouse_move(struct primitive_editor* self, vec2 pos)
         primitive_scale(selected, scale);
         primitive_update_aabb(selected);
     }
-}
-
-//----------------------------------------------------------------------------------------------------------------------------
-static bool primitive_editor_select_primitive(struct primitive_editor* self)
-{
-    self->m_MultipleSelectionCount = 0;
-    for(uint32_t i=0; i<plist_size(); ++i)
-    {
-        struct primitive* p = plist_get(i);
-        if (primitive_test_mouse_cursor(p, self->m_MousePosition, true))
-        {
-            assert(self->m_MultipleSelectionCount < PRIMITIVE_LIST_CAPACITY);
-            self->m_MultipleSelection[self->m_MultipleSelectionCount++] = i;
-        }
-    }
-
-    uint32_t num_primitives = self->m_MultipleSelectionCount;
-
-    if (num_primitives == 0)
-        return primitive_editor_set_selected_primitive(self, INVALID_INDEX);
-
-    if (num_primitives == 1)
-        return primitive_editor_set_selected_primitive(self, self->m_MultipleSelection[0]);
-
-    uint32_t nearest_primitive_index = INVALID_INDEX;
-    float min_distance = FLT_MAX;
-    for(uint32_t i=0; i<self->m_MultipleSelectionCount; ++i)
-    {
-        struct primitive* p = plist_get(self->m_MultipleSelection[i]);
-        float distance = primitive_distance_to_nearest_point(p, self->m_MousePosition);
-        if (distance < min_distance)
-        {
-            min_distance = distance;
-            nearest_primitive_index = i;
-        }
-    }
-
-    if (nearest_primitive_index == INVALID_INDEX)
-        return primitive_editor_set_selected_primitive(self, INVALID_INDEX);
-    else
-        return primitive_editor_set_selected_primitive(self, self->m_MultipleSelection[nearest_primitive_index]);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -281,6 +323,9 @@ static void primitive_editor_set_state(struct primitive_editor* self, enum primi
     if (new_state == primitive_editor_moving_point)
         mouse_cursor_set(mouse_cursor_hand);
 
+    if (new_state == primitive_editor_marquee_selecting)
+        mouse_cursor_set(mouse_cursor_crosshair);
+
     if (new_state == primitive_editor_moving_primitive)
         mouse_cursor_set(mouse_cursor_resize_all);
 
@@ -302,7 +347,8 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
     if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition) &&
         (mods & SAPP_MODIFIER_CTRL))
     {
-        primitive_editor_select_primitive(self);
+        uint32_t picked = primitive_editor_pick_primitive(self);
+        primitive_editor_set_selected_primitive(self, picked);
         if (primitive_editor_selected_primitive_valid(self))
         {
             struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
@@ -320,7 +366,8 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
     else if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition) &&
              (mods & SAPP_MODIFIER_SHIFT))
     {
-        primitive_editor_select_primitive(self);
+        uint32_t picked = primitive_editor_pick_primitive(self);
+        primitive_editor_set_selected_primitive(self, picked);
         if (primitive_editor_selected_primitive_valid(self))
         {
             struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
@@ -348,31 +395,68 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
     }
     else if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition))
     {
-        if (primitive_editor_selected_primitive_valid(self))
+        uint32_t picked = primitive_editor_pick_primitive(self);
+        if (picked != INVALID_INDEX && (mods & SAPP_MODIFIER_SUPER))
         {
-            struct primitive* primitive = plist_get(self->m_SelectedPrimitiveIndex);
-            for(uint32_t i=0; i<primitive_get_num_points(primitive->shape); ++i)
+            primitive_editor_toggle_selection(self, picked);
+            self->m_PressedPrimitiveIndex = INVALID_INDEX;
+        }
+        else if (picked == INVALID_INDEX && !(mods & SAPP_MODIFIER_SUPER))
+        {
+            primitive_editor_set_selected_primitive(self, INVALID_INDEX);
+            self->m_PressedPrimitiveIndex = INVALID_INDEX;
+            self->m_StartingPoint = self->m_MousePosition;
+            self->m_Reference = self->m_MousePosition;
+            self->m_DragMoved = false;
+            primitive_editor_set_state(self, primitive_editor_marquee_selecting);
+        }
+        else if (picked != INVALID_INDEX)
+        {
+            if (!(mods & SAPP_MODIFIER_ALT) && primitive_editor_selected_primitive_valid(self) && self->m_SelectedPrimitiveIndex == picked)
             {
-                if (point_in_disc(primitive_get_points(primitive, i), primitive_point_radius, self->m_MousePosition))
+                struct primitive* primitive = plist_get(self->m_SelectedPrimitiveIndex);
+                for (uint32_t i = 0; i < primitive_get_num_points(primitive->shape); ++i)
                 {
-                    self->m_pGrabbedPoint = &primitive->points[i];
-                    *self->m_pGrabbedPoint = self->m_MousePosition;
-                    primitive_editor_set_state(self, primitive_editor_moving_point);
+                    if (point_in_disc(primitive_get_points(primitive, i), primitive_point_radius, self->m_MousePosition))
+                    {
+                        self->m_pGrabbedPoint = &primitive->points[i];
+                        *self->m_pGrabbedPoint = self->m_MousePosition;
+                        self->m_PressedPrimitiveIndex = INVALID_INDEX;
+                        primitive_editor_set_state(self, primitive_editor_moving_point);
+                        break;
+                    }
                 }
             }
 
-            if (self->m_CurrentState == primitive_editor_idle && !primitive_editor_select_primitive(self) && primitive_editor_selected_primitive_valid(self))
+            if (self->m_CurrentState == primitive_editor_idle)
             {
-                if (mods & SAPP_MODIFIER_SUPER)
+                if (mods & SAPP_MODIFIER_ALT)
+                {
+                    primitive_editor_set_selected_primitive(self, picked);
                     primitive_editor_duplicate_selected(self);
-
+                    primitive_editor_undo_snapshot(self);
+                    self->m_PressedPrimitiveIndex = self->m_SelectedPrimitiveIndex;
+                }
+                else
+                {
+                    if (!primitive_editor_is_index_selected(self, picked))
+                        primitive_editor_set_selected_primitive(self, picked);
+                    self->m_PressedPrimitiveIndex = picked;
+                }
                 self->m_Reference = self->m_MousePosition;
                 self->m_StartingPoint = self->m_MousePosition;
+                self->m_DragMoved = false;
                 primitive_editor_set_state(self, primitive_editor_moving_primitive);
             }
         }
+    }
+    else if (self->m_CurrentState == primitive_editor_marquee_selecting && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
+    {
+        if (self->m_DragMoved)
+            primitive_editor_select_marquee(self);
         else
-            primitive_editor_select_primitive(self);
+            primitive_editor_set_selected_primitive(self, INVALID_INDEX);
+        primitive_editor_set_state(self, primitive_editor_idle);
     }
     else if (self->m_CurrentState == primitive_editor_moving_point && self->m_pGrabbedPoint != NULL)
     {
@@ -385,9 +469,15 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
     }
     else if (self->m_CurrentState == primitive_editor_moving_primitive && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
     {
-        primitive_update_aabb(plist_get(self->m_SelectedPrimitiveIndex));
-        if (!vec2_similar(self->m_StartingPoint, self->m_MousePosition, 0.1f))
+        if (self->m_DragMoved)
+        {
             primitive_editor_undo_snapshot(self);
+        }
+        else if (self->m_MultipleSelectionCount > 1 && self->m_PressedPrimitiveIndex < plist_size())
+        {
+            primitive_editor_set_selected_primitive(self, self->m_PressedPrimitiveIndex);
+        }
+        self->m_PressedPrimitiveIndex = INVALID_INDEX;
         primitive_editor_set_state(self, primitive_editor_idle);
     }
     else if (self->m_CurrentState == primitive_editor_changing_roundness && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
@@ -492,6 +582,41 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
     }
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_draw_dashed_line(struct renderer* context, vec2 p0, vec2 p1, draw_color color)
+{
+    vec2 direction = vec2_sub(p1, p0);
+    float length = vec2_normalize(&direction);
+    if (length <= 0.f)
+        return;
+
+    for (float offset = 0.f; offset < length; offset += 12.f)
+    {
+        float end = float_min(offset + 8.f, length);
+        renderer_draw_line(context, vec2_add(p0, vec2_scale(direction, offset)), vec2_add(p0, vec2_scale(direction, end)), 1.5f, color);
+    }
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_draw_dashed_box(struct renderer* context, aabb box, draw_color color)
+{
+    vec2 p0 = box.min;
+    vec2 p1 = vec2_set(box.max.x, box.min.y);
+    vec2 p2 = box.max;
+    vec2 p3 = vec2_set(box.min.x, box.max.y);
+    primitive_editor_draw_dashed_line(context, p0, p1, color);
+    primitive_editor_draw_dashed_line(context, p1, p2, color);
+    primitive_editor_draw_dashed_line(context, p2, p3, color);
+    primitive_editor_draw_dashed_line(context, p3, p0, color);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_draw_selection(struct primitive_editor* self, struct renderer* context)
+{
+    for (uint32_t i = 0; i < self->m_MultipleSelectionCount; ++i)
+        primitive_draw_selected(plist_get(self->m_MultipleSelection[i]), context, self->m_SelectedPrimitiveColor);
+}
+
 //----------------------------------------------------------------------------------------------------------------------------
 void primitive_editor_draw(struct primitive_editor* self, struct renderer* context)
 {
@@ -589,6 +714,11 @@ void primitive_editor_draw(struct primitive_editor* self, struct renderer* conte
     {
         renderer_draw_pie(context, self->m_PrimitivePoints[0], self->m_PrimitivePoints[1], self->m_Aperture, 0.f, fill_solid, self->m_SelectedPrimitiveColor);
     }
+    else if (self->m_CurrentState == primitive_editor_marquee_selecting)
+    {
+        primitive_editor_draw_selection(self, context);
+        primitive_editor_draw_dashed_box(context, primitive_editor_marquee_box(self), self->m_SelectedPrimitiveColor);
+    }
     else if (self->m_CurrentState == primitive_editor_idle)
     {
         mouse_cursor_default();
@@ -598,29 +728,21 @@ void primitive_editor_draw(struct primitive_editor* self, struct renderer* conte
             if (primitive_test_mouse_cursor(primitive, self->m_MousePosition, true))
             {
                 primitive_draw_selected(primitive, context, self->m_HoveredPrimitiveColor);
-                if (i == self->m_SelectedPrimitiveIndex)
+                if (primitive_editor_is_index_selected(self, i))
                     mouse_cursor_set(mouse_cursor_hand);
             }
         }
-
-        if (primitive_editor_selected_primitive_valid(self))
-        {
-            primitive_draw_selected(plist_get(self->m_SelectedPrimitiveIndex), context, self->m_SelectedPrimitiveColor);
-        }
+        primitive_editor_draw_selection(self, context);
     }
     else if (self->m_CurrentState == primitive_editor_moving_point || self->m_CurrentState == primitive_editor_moving_primitive ||
              self->m_CurrentState == primitive_editor_changing_roundness || self->m_CurrentState == primitive_editor_changing_dimension ||
              self->m_CurrentState == primitive_editor_changing_radius)
     {
-        if (primitive_editor_selected_primitive_valid(self))
-        {
-            struct primitive* primitive = plist_get(self->m_SelectedPrimitiveIndex);
-            primitive_draw_selected(primitive, context, self->m_SelectedPrimitiveColor);
-        }
+        primitive_editor_draw_selection(self, context);
     }
     else if (self->m_CurrentState == primitive_editor_rotating_primitive || self->m_CurrentState == primitive_editor_scaling_primitive)
     {
-        primitive_draw_selected(plist_get(self->m_SelectedPrimitiveIndex), context, self->m_SelectedPrimitiveColor);
+        primitive_editor_draw_selection(self, context);
     }
 
     if (self->m_AABBDebug)
@@ -647,18 +769,64 @@ void primitive_editor_serialize(struct primitive_editor* self, serializer_contex
 //----------------------------------------------------------------------------------------------------------------------------
 void primitive_editor_deserialize(struct primitive_editor* self, serializer_context* context, uint16_t major, uint16_t minor, bool normalization)
 {
+    uint32_t selected_index;
+    bool discarded;
     if (minor < 9)
         serializer_read_float(context);
     self->m_SmoothBlend = serializer_read_float(context);
-    self->m_SelectedPrimitiveIndex = serializer_read_uint32_t(context);
+    selected_index = serializer_read_uint32_t(context);
 
     if (minor==5)
         serializer_read_float(context);
 
-    plist_deserialize(context, major, minor, normalization, &self->m_EditionZone);
+    discarded = plist_deserialize_filtered(context, major, minor, normalization, &self->m_EditionZone);
+    if (!discarded && selected_index < plist_size())
+        primitive_editor_set_selected_primitive(self, selected_index);
+    else
+        primitive_editor_set_selected_primitive(self, INVALID_INDEX);
 
     if (minor >= 7)
         palette_deserialize(context, &primitive_palette);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_serialize_undo(struct primitive_editor* self, serializer_context* context)
+{
+    primitive_editor_serialize(self, context, false);
+    serializer_write_uint32_t(context, self->m_MultipleSelectionCount);
+    for (uint32_t i = 0; i < self->m_MultipleSelectionCount; ++i)
+        serializer_write_uint32_t(context, self->m_MultipleSelection[i]);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void primitive_editor_deserialize_undo(struct primitive_editor* self, serializer_context* context, uint16_t major, uint16_t minor)
+{
+    primitive_editor_deserialize(self, context, major, minor, false);
+    uint32_t count = serializer_read_uint32_t(context);
+    if (count > plist_size() || count > PRIMITIVE_LIST_CAPACITY)
+    {
+        primitive_editor_set_selected_primitive(self, INVALID_INDEX);
+        return;
+    }
+
+    bool valid = true;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        uint32_t index = serializer_read_uint32_t(context);
+        if (index >= plist_size())
+        {
+            valid = false;
+            break;
+        }
+        self->m_MultipleSelection[i] = index;
+    }
+    if (!valid)
+    {
+        primitive_editor_set_selected_primitive(self, INVALID_INDEX);
+        return;
+    }
+    self->m_MultipleSelectionCount = count;
+    primitive_editor_sync_primary(self);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -669,7 +837,7 @@ void primitive_editor_undo_snapshot(struct primitive_editor* self)
 
     void* buffer = undo_begin_snapshot(self->m_pUndoContext, &max_size);
     serializer_init(&serializer, buffer, max_size);
-    primitive_editor_serialize(self, &serializer, false);
+    primitive_editor_serialize_undo(self, &serializer);
 
     if (serializer_get_status(&serializer) == serializer_write_error)
     {
@@ -697,7 +865,7 @@ void primitive_editor_undo(struct primitive_editor* self)
         if (pBuffer != NULL)
         {
             serializer_init(&serializer, pBuffer, max_size);
-            primitive_editor_deserialize(self, &serializer, TDS_MAJOR, TDS_MINOR, false);
+            primitive_editor_deserialize_undo(self, &serializer, TDS_MAJOR, TDS_MINOR);
             if (serializer_get_status(&serializer) == serializer_read_error)
                 log_fatal("corrupted undo buffer");
         }

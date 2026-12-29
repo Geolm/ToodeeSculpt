@@ -28,7 +28,8 @@ enum primitive_editor_state
     primitive_editor_scaling_primitive,
     primitive_editor_changing_roundness,
     primitive_editor_changing_dimension,
-    primitive_editor_changing_radius
+    primitive_editor_changing_radius,
+    primitive_editor_marquee_selecting
 };
 
 struct primitive_editor
@@ -63,6 +64,8 @@ struct primitive_editor
 
     uint32_t m_MultipleSelection[PRIMITIVE_LIST_CAPACITY];
     uint32_t m_MultipleSelectionCount;
+    uint32_t m_PressedPrimitiveIndex;
+    bool m_DragMoved;
 
     struct undo_context* m_pUndoContext;
     vec2* m_pGrabbedPoint;
@@ -95,7 +98,7 @@ void primitive_editor_commit_selected(struct primitive_editor* self);
 
 static inline bool primitive_editor_selected_primitive_valid(struct primitive_editor const* self)
 {
-    return self->m_SelectedPrimitiveIndex < plist_size();
+    return self->m_MultipleSelectionCount == 1 && self->m_SelectedPrimitiveIndex < plist_size();
 }
 
 static inline bool primitive_editor_set_selected_primitive(struct primitive_editor* self, uint32_t index)
@@ -103,6 +106,9 @@ static inline bool primitive_editor_set_selected_primitive(struct primitive_edit
     assert(index == INVALID_INDEX || index < plist_size());
     bool different = (self->m_SelectedPrimitiveIndex != index);
     self->m_SelectedPrimitiveIndex = index;
+    self->m_MultipleSelectionCount = index == INVALID_INDEX ? 0 : 1;
+    if (index != INVALID_INDEX)
+        self->m_MultipleSelection[0] = index;
     return different;
 }
 
@@ -113,7 +119,26 @@ static inline bool primitive_editor_is_idle(struct primitive_editor const* self)
 
 static inline bool primitive_editor_has_selection(struct primitive_editor const* self)
 {
-    return primitive_editor_selected_primitive_valid(self);
+    return self->m_MultipleSelectionCount > 0;
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static inline uint32_t primitive_editor_get_selection_count(struct primitive_editor const* self)
+{
+    return self->m_MultipleSelectionCount;
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static inline bool primitive_editor_is_index_selected(struct primitive_editor const* self, uint32_t index)
+{
+    if (index >= plist_size())
+        return false;
+    for (uint32_t i = 0; i < self->m_MultipleSelectionCount; ++i)
+    {
+        if (self->m_MultipleSelection[i] == index)
+            return true;
+    }
+    return false;
 }
 
 static inline uint32_t primitive_editor_get_primitive_count(void)
@@ -123,7 +148,7 @@ static inline uint32_t primitive_editor_get_primitive_count(void)
 
 static inline uint32_t primitive_editor_get_selected_index(struct primitive_editor const* self)
 {
-    return self->m_SelectedPrimitiveIndex;
+    return primitive_editor_selected_primitive_valid(self) ? self->m_SelectedPrimitiveIndex : INVALID_INDEX;
 }
 
 static inline void primitive_editor_select_index(struct primitive_editor* self, uint32_t index)

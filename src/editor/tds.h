@@ -5,7 +5,7 @@
 
 #define TDS_FOURCC (0x32534446u)    // 2SDF
 #define TDS_MAJOR (2)
-#define TDS_MINOR (12)
+#define TDS_MINOR (13)
 #define TDS_FILE_MAXSIZE (1 << 16)
 
 static inline bool tds_normalizion_support(uint16_t major, uint16_t minor) {return (major>=2) && (minor>=2);}
@@ -27,6 +27,7 @@ File version history
 2.010 : drop per-shape outline fillmode (old 1 -> solid, old 2 hollow -> 1)
 2.011 : editor cursor and Shift+drag roundness interaction features
 2.012 : Ctrl+drag dimension editing and Shift+drag radius scaling
+2.013 : multi-selection and legacy shape import filtering
 
 
 */
