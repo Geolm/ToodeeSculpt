@@ -46,11 +46,20 @@ struct ui_context* ui_init(struct linear_allocator* alloc, struct renderer* rend
     ui->slider_drag_id = 0;
     ui->slider_dragging = false;
     ui->menu_open = 0;
+    ui->options_open = true;
+    ui->text_buffer_next = 0;
 
     Clay_Arena arena = Clay_CreateArenaWithCapacityAndMemory(memory_size, clay_memory);
     Clay_Initialize(arena, (Clay_Dimensions) { .width = (float)RENDERER_CANVAS_WIDTH, .height = RENDERER_CANVAS_HEIGHT },
                     (Clay_ErrorHandler) { .errorHandlerFunction = ui_clay_error, .userData = NULL });
     return ui;
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+void ui_toggle_options(struct ui_context* ui)
+{
+    ui->options_open = !ui->options_open;
+    ui->menu_open = 0;
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------

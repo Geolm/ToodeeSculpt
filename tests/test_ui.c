@@ -49,9 +49,31 @@ TEST ui_pointer_edges_track_press_and_release(void)
     PASS();
 }
 
+//----------------------------------------------------------------------------------------------------------------------------
+TEST ui_toggle_options_shows_then_hides(void)
+{
+    struct linear_allocator alloc;
+    ASSERT(linear_init(&alloc, 8 * 1024 * 1024));
+    struct ui_context* ui = ui_init(&alloc, NULL);
+    ASSERT(ui != NULL);
+
+    ASSERT(ui->options_open == true);
+    ui->menu_open = 1;
+    ui_toggle_options(ui);
+    ASSERT(ui->options_open == false);
+    ASSERT(ui->menu_open == 0);
+    ui_toggle_options(ui);
+    ASSERT(ui->options_open == true);
+    ASSERT(ui->menu_open == 0);
+
+    ASSERT(linear_release(&alloc));
+    PASS();
+}
+
 SUITE(ui_suite)
 {
     RUN_TEST(ui_clay_color_packs_abgr);
     RUN_TEST(ui_init_creates_context);
     RUN_TEST(ui_pointer_edges_track_press_and_release);
+    RUN_TEST(ui_toggle_options_shows_then_hides);
 }

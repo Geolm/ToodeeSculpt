@@ -123,6 +123,41 @@ TEST primitive_deserialize_without_name_stays_unnamed(void)
     PASS();
 }
 
+//----------------------------------------------------------------------------------------------------------------------------
+static enum primitive_fillmode deserialize_stored_fillmode(uint32_t stored)
+{
+    color4f color = { .red = 1.f, .green = 1.f, .blue = 1.f, .alpha = 1.f };
+    vec2 point = { 1.f, 2.f };
+    uint8_t buffer[4096];
+    uint32_t stored_value = stored;
+    enum primitive_shape shape = shape_disc;
+    serializer_context serializer;
+    serializer_init(&serializer, buffer, sizeof(buffer));
+    serializer_write_struct(&serializer, shape);
+    serializer_write_blob(&serializer, &point, sizeof(point));
+    serializer_write_float(&serializer, 10.f);
+    serializer_write_float(&serializer, 0.f);
+    serializer_write_struct(&serializer, stored_value);
+    serializer_write_struct(&serializer, color);
+
+    struct primitive loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    serializer_init(&serializer, buffer, serializer_get_position(&serializer));
+    primitive_deserialize(&loaded, &serializer, 2, 8);
+    if (serializer_get_status(&serializer) != serializer_no_error)
+        return fill_last;
+    return loaded.m_Fillmode;
+}
+
+//----------------------------------------------------------------------------------------------------------------------------
+TEST primitive_deserialize_pre_2_10_fillmode_migrates(void)
+{
+    ASSERT_EQ(fill_solid, deserialize_stored_fillmode(0));
+    ASSERT_EQ(fill_solid, deserialize_stored_fillmode(1));
+    ASSERT_EQ(fill_hollow, deserialize_stored_fillmode(2));
+    PASS();
+}
+
 SUITE(primitive_suite)
 {
     RUN_TEST(primitive_point_counts_match_shape);
@@ -130,6 +165,7 @@ SUITE(primitive_suite)
     RUN_TEST(primitive_unique_names_increment_per_shape);
     RUN_TEST(primitive_name_survives_serialize_round_trip);
     RUN_TEST(primitive_deserialize_without_name_stays_unnamed);
+    RUN_TEST(primitive_deserialize_pre_2_10_fillmode_migrates);
 }
 
 static void make_disc_at(struct primitive* p, float x)

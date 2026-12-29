@@ -16,9 +16,8 @@
 enum primitive_fillmode
 {
     fill_solid = 0,
-    fill_outline = 1,
-    fill_hollow = 2,
-    fill_last = 3
+    fill_hollow = 1,
+    fill_last = 2
 };
 
 static inline draw_color draw_color_rgba(uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha)

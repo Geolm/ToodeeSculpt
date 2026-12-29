@@ -30,7 +30,6 @@ void editor_init(struct editor* self, aabb zone, const char* folder_path)
     self->m_AABBDebug = false;
     self->m_LogLevel = 0;
     self->m_LogLevelCombo = 0;
-    self->m_WindowDebugOpen = 0;
     primitive_editor_set_snap_to_grid(&self->m_PrimitiveEditor, self->m_SnapToGrid != 0);
     primitive_editor_set_grid_subdivision(&self->m_PrimitiveEditor, self->m_GridSubdivision);
     primitive_editor_set_aabb_debug(&self->m_PrimitiveEditor, self->m_AABBDebug != 0);
@@ -261,27 +260,10 @@ void editor_set_aabb_debug(void* editor, bool enabled)
     EDITOR_CAST->m_AABBDebug = enabled ? 1 : 0;
     primitive_editor_set_aabb_debug(&EDITOR_CAST->m_PrimitiveEditor, enabled);
 }
-bool editor_is_debug_section_open(void* editor) {return EDITOR_CAST->m_WindowDebugOpen == 1;}
-void editor_set_debug_section_open(void* editor, bool enabled) {EDITOR_CAST->m_WindowDebugOpen = enabled ? 1 : 0;}
-
 bool editor_is_popup_open(void* editor) {return EDITOR_CAST->m_PopupOpen;}
 String_View editor_get_popup_title(void* editor) {return sv_from_parts(EDITOR_CAST->m_PopupTitle, EDITOR_CAST->m_PopupTitleLength);}
 String_View editor_get_popup_message(void* editor) {return sv_from_parts(EDITOR_CAST->m_PopupMessage, EDITOR_CAST->m_PopupMessageLength);}
 void editor_dismiss_popup(void* editor) {EDITOR_CAST->m_PopupOpen = false;}
-
-float editor_get_undo_buffer_usage(void* editor)
-{
-    float buffer_usage, states_usage;
-    undo_stats(EDITOR_CAST->m_pUndoContext, &buffer_usage, &states_usage);
-    return buffer_usage;
-}
-float editor_get_undo_states_usage(void* editor)
-{
-    float buffer_usage, states_usage;
-    undo_stats(EDITOR_CAST->m_pUndoContext, &buffer_usage, &states_usage);
-    return states_usage;
-}
-uint32_t editor_get_undo_num_states(void* editor) {return undo_get_num_states(EDITOR_CAST->m_pUndoContext);}
 
 void editor_new(void* editor) {primitive_editor_new(&EDITOR_CAST->m_PrimitiveEditor);}
 void editor_load(void* editor) {editor_load_dialog(EDITOR_CAST);}

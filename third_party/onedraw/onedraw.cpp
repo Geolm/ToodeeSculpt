@@ -1786,8 +1786,8 @@ void private_draw_oriented_box(struct onedraw* r, vec2 p0, vec2 p1, float width,
 
     thickness *= .5f;
 
-    uint32_t num_data = (fillmode == fill_gradient) ? 7 : 6;
-    float roundness_thickness = (fillmode == fill_hollow) ? thickness : roundness;
+    uint32_t num_data = (fillmode == fill_hollow || fillmode == fill_gradient) ? 7 : 6;
+    float roundness_thickness = (fillmode == fill_hollow) ? roundness + thickness : roundness;
     aabb bb = aabb_from_rounded_obb(p0, p1, width, roundness_thickness + draw_cmd_aabb_bump(r));
 
     float* data = new_primitive(r, primitive_oriented_box, fillmode, 0, primary_color, num_data, bb);
@@ -1796,6 +1796,8 @@ void private_draw_oriented_box(struct onedraw* r, vec2 p0, vec2 p1, float width,
 
     if (fillmode == fill_gradient)
         write_float(data, p0.x, p0.y, p1.x, p1.y, width, roundness_thickness, bitcast_u32_to_float(secondary_color));
+    else if (fillmode == fill_hollow)
+        write_float(data, p0.x, p0.y, p1.x, p1.y, width, roundness, thickness);
     else
         write_float(data, p0.x, p0.y, p1.x, p1.y, width, roundness_thickness);
 }
@@ -1893,15 +1895,18 @@ void private_draw_triangle(struct onedraw* r, const vec2* v, float roundness, fl
 
     thickness *= .5f;
 
-    float roundness_thickness = (fillmode != fill_hollow) ? roundness : thickness;
+    float roundness_thickness = (fillmode == fill_hollow) ? roundness + thickness : roundness;
     aabb bb = aabb_from_triangle(v[0], v[1], v[2]);
     aabb_grow(&bb, vec2_splat(roundness_thickness + draw_cmd_aabb_bump(r)));
 
-    float* data = new_primitive(r, primitive_triangle, fillmode, 0, srgb_color, 7, bb);
+    float* data = new_primitive(r, primitive_triangle, fillmode, 0, srgb_color, (fillmode == fill_hollow) ? 8 : 7, bb);
     if (data == nullptr)
         return;
 
-    write_float(data, v[0].x, v[0].y, v[1].x, v[1].y, v[2].x, v[2].y, roundness_thickness);
+    if (fillmode == fill_hollow)
+        write_float(data, v[0].x, v[0].y, v[1].x, v[1].y, v[2].x, v[2].y, roundness, thickness);
+    else
+        write_float(data, v[0].x, v[0].y, v[1].x, v[1].y, v[2].x, v[2].y, roundness_thickness);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------

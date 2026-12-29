@@ -12,6 +12,7 @@
 #include "../system/color.h"
 #include "../system/vec2.h"
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -64,6 +65,18 @@ static String_View ui_buffer_view(char* buffer, size_t capacity, int32_t written
     if ((size_t)written >= capacity)
         written = (int32_t)capacity - 1;
     return sv_from_parts(buffer, (size_t)written);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static String_View ui_format_text(struct ui_context* ui, const char* format, ...)
+{
+    char* buffer = ui->text_buffers[ui->text_buffer_next];
+    ui->text_buffer_next = (ui->text_buffer_next + 1) % UI_TEXT_BUFFER_COUNT;
+    va_list args;
+    va_start(args, format);
+    int32_t written = vsnprintf(buffer, UI_TEXT_BUFFER_SIZE, format, args);
+    va_end(args);
+    return ui_buffer_view(buffer, UI_TEXT_BUFFER_SIZE, written);
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -202,11 +215,9 @@ static bool ui_slider_row(struct ui_context* ui, Clay_ElementId id, String_View 
             ui_text(label, 0, 22, ui_text_color());
         }
         committed = ui_slider(ui, id, value, min, max, step);
-        char buffer[32];
-        int32_t written = snprintf(buffer, sizeof(buffer), format, *value);
         CLAY({ .layout = { .sizing = { CLAY_SIZING_FIXED(64), CLAY_SIZING_FIT(0) },
                            .childAlignment = { CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER } } }) {
-            ui_text(ui_buffer_view(buffer, sizeof(buffer), written), 0, 22, ui_dim_color());
+            ui_text(ui_format_text(ui, format, *value), 0, 22, ui_dim_color());
         }
     }
     return committed;
@@ -225,9 +236,7 @@ static bool ui_slider_compact(struct ui_context* ui, Clay_ElementId id, String_V
         CLAY({ .layout = { .sizing = { CLAY_SIZING_FIXED(160), CLAY_SIZING_FIXED(44) } } }) {
             committed = ui_slider(ui, id, value, min, max, step);
         }
-        char buffer[32];
-        int32_t written = snprintf(buffer, sizeof(buffer), format, *value);
-        ui_text(ui_buffer_view(buffer, sizeof(buffer), written), 0, 22, ui_dim_color());
+        ui_text(ui_format_text(ui, format, *value), 0, 22, ui_dim_color());
     }
     return committed;
 }
@@ -275,7 +284,7 @@ static void ui_declare_menubar(struct ui_context* ui, void* editor)
         if (ui_button(ui, CLAY_ID("MenuEdit"), SV("Edit"), true))
             ui->menu_open = (ui->menu_open == 2) ? 0 : 2;
         if (ui_button(ui, CLAY_ID("MenuOptions"), SV("Options"), true))
-            ui->menu_open = 0;
+            ui_toggle_options(ui);
         (void)editor;
     }
 }
@@ -283,11 +292,12 @@ static void ui_declare_menubar(struct ui_context* ui, void* editor)
 //-----------------------------------------------------------------------------------------------------------------------------
 static void ui_declare_action_strip(struct ui_context* ui, void* editor)
 {
+    if (!ui->options_open)
+        return;
     bool snap = editor_get_snap_to_grid(editor);
     bool show_grid = editor_get_show_grid(editor);
     bool culling = editor_get_culling_debug(editor);
     bool aabb = editor_get_aabb_debug(editor);
-    bool debug_section = editor_is_debug_section_open(editor);
     float subdivision = editor_get_grid_subdivision(editor);
 
     CLAY({ .id = CLAY_ID("ActionStrip"),
@@ -304,7 +314,6 @@ static void ui_declare_action_strip(struct ui_context* ui, void* editor)
             editor_set_grid_subdivision(editor, subdivision);
         ui_labeled_toggle(ui, CLAY_ID("OptCulling"), SV("Culling debug"), &culling);
         ui_labeled_toggle(ui, CLAY_ID("OptAABB"), SV("AABB debug"), &aabb);
-        ui_labeled_toggle(ui, CLAY_ID("OptDebugSection"), SV("Debug section"), &debug_section);
     }
     if (snap != editor_get_snap_to_grid(editor))
         editor_set_snap_to_grid(editor, snap);
@@ -314,8 +323,6 @@ static void ui_declare_action_strip(struct ui_context* ui, void* editor)
         editor_set_culling_debug(editor, culling);
     if (aabb != editor_get_aabb_debug(editor))
         editor_set_aabb_debug(editor, aabb);
-    if (debug_section != editor_is_debug_section_open(editor))
-        editor_set_debug_section_open(editor, debug_section);
     if (subdivision != editor_get_grid_subdivision(editor))
         editor_set_grid_subdivision(editor, subdivision);
 }
@@ -547,12 +554,8 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
         ui_inspector_slider(ui, editor, selected, CLAY_ID("InspAperture"), SV("Aperture"), &selected->m_Aperture, 0.f, VEC2_PI, 0.01f, "%3.2f");
         break;
     case shape_spline:
-    {
-        char buffer[32];
-        int32_t written = snprintf(buffer, sizeof(buffer), "Num arcs  %u", selected->m_NumArcs);
-        ui_text(ui_buffer_view(buffer, sizeof(buffer), written), 0, 22, ui_text_color());
+        ui_text(ui_format_text(ui, "Num arcs  %u", selected->m_NumArcs), 0, 22, ui_text_color());
         break;
-    }
     case shape_trapezoid:
         ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth1"), SV("Width 1"), &selected->m_Width, 0.f, 400.f, 1.f, "%3.0f");
         ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth2"), SV("Width 2"), &selected->m_Radius, 0.f, 400.f, 1.f, "%3.0f");
@@ -563,7 +566,7 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
     }
 
     ui_section_text(SV("APPEARANCE"));
-    static const char* const fillmode_names[fill_last] = { "solid", "outline", "hollow" };
+    static const char* const fillmode_names[fill_last] = { "solid", "hollow" };
     uint32_t fillmode = ui_segmented(ui, SV("Fillmode"), fillmode_names, fill_last, (uint32_t)selected->m_Fillmode);
     if (fillmode != (uint32_t)selected->m_Fillmode)
     {
@@ -611,20 +614,6 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-static void ui_declare_debug(struct ui_context* ui, void* editor)
-{
-    (void)ui;
-    ui_section_text(SV("DEBUG"));
-    char buffer[48];
-    int32_t written = snprintf(buffer, sizeof(buffer), "Undo buffer  %3.2f%%", editor_get_undo_buffer_usage(editor));
-    ui_text(ui_buffer_view(buffer, sizeof(buffer), written), 0, 22, ui_text_color());
-    written = snprintf(buffer, sizeof(buffer), "Undo states  %3.2f%%", editor_get_undo_states_usage(editor));
-    ui_text(ui_buffer_view(buffer, sizeof(buffer), written), 0, 22, ui_text_color());
-    written = snprintf(buffer, sizeof(buffer), "Undo stack  %u", editor_get_undo_num_states(editor));
-    ui_text(ui_buffer_view(buffer, sizeof(buffer), written), 0, 22, ui_text_color());
-}
-
-//-----------------------------------------------------------------------------------------------------------------------------
 static void ui_declare_right_panel(struct ui_context* ui, void* editor)
 {
     CLAY({ .id = CLAY_ID("RightPanel"),
@@ -649,8 +638,6 @@ static void ui_declare_right_panel(struct ui_context* ui, void* editor)
         }
         ui_section_text(SV("TRANSFORM"));
         ui_declare_transform(ui, editor);
-        if (editor_is_debug_section_open(editor))
-            ui_declare_debug(ui, editor);
     }
 }
 
@@ -687,6 +674,7 @@ void ui_draw_chrome(struct ui_context* ui, float delta_time, float scroll_x, flo
     Clay_SetPointerState((Clay_Vector2) { .x = ui->pointer_x, .y = ui->pointer_y }, ui->pointer_down);
     Clay_UpdateScrollContainers(true, (Clay_Vector2) { .x = scroll_x, .y = scroll_y }, delta_time);
 
+    ui->text_buffer_next = 0;
     Clay_BeginLayout();
     ui_declare_chrome(ui, editor);
     Clay_RenderCommandArray commands = Clay_EndLayout();

@@ -36,7 +36,7 @@
 #include <stdbool.h>
 
 #define ONEDRAW_MAJOR_VERSION   (3)
-#define ONEDRAW_MINOR_VERSION   (10)
+#define ONEDRAW_MINOR_VERSION   (11)
 #define ONEDRAW_PATCH           (0)
 
 #define OD_MAX_POLYGON_VERTICES (255)

@@ -286,9 +286,6 @@ TEST editor_facade_getters_and_setters(void)
     ASSERT(editor_get_culling_debug(&e));
     editor_set_aabb_debug(&e, true);
     ASSERT(editor_get_aabb_debug(&e));
-    editor_set_debug_section_open(&e, true);
-    ASSERT(editor_is_debug_section_open(&e));
-    ASSERT(editor_get_undo_num_states(&e) > 0);
     ASSERT(!editor_is_popup_open(&e));
     editor_dismiss_popup(&e);
     ASSERT(!editor_is_popup_open(&e));

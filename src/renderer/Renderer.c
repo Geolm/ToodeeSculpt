@@ -178,11 +178,7 @@ void renderer_draw_disc(struct renderer* r, vec2 center, float radius, float thi
     if (fillmode == fill_hollow)
         od_draw_ring(r->od, center.x, center.y, radius, thickness, color);
     else
-    {
         od_draw_disc(r->od, center.x, center.y, radius, color);
-        if (fillmode == fill_outline)
-            od_draw_ring(r->od, center.x, center.y, radius, RENDERER_OUTLINE_WIDTH * 2.f, 0xff000000);
-    }
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -190,13 +186,20 @@ void renderer_draw_orientedbox(struct renderer* r, vec2 p0, vec2 p1, float width
                               enum primitive_fillmode fillmode, draw_color color)
 {
     if (fillmode == fill_hollow)
-        od_draw_oriented_rect(r->od, p0.x, p0.y, p1.x, p1.y, width, roundness, thickness, color);
-    else
     {
-        od_draw_oriented_box(r->od, p0.x, p0.y, p1.x, p1.y, width, roundness, color);
-        if (fillmode == fill_outline)
-            od_draw_oriented_rect(r->od, p0.x, p0.y, p1.x, p1.y, width, roundness, RENDERER_OUTLINE_WIDTH * 2.f, 0xff000000);
+        // Match the filled box's centerline before onedraw applies the hollow stroke.
+        vec2 direction = vec2_sub(p1, p0);
+        if (width > 0.f && vec2_normalize(&direction) > 0.f)
+        {
+            vec2 offset = vec2_scale(direction, roundness);
+            p0 = vec2_sub(p0, offset);
+            p1 = vec2_add(p1, offset);
+            width += roundness * 2.f;
+        }
+        od_draw_oriented_rect(r->od, p0.x, p0.y, p1.x, p1.y, width, roundness, thickness, color);
     }
+    else
+        od_draw_oriented_box(r->od, p0.x, p0.y, p1.x, p1.y, width, roundness, color);
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -270,11 +273,7 @@ void renderer_draw_ellipse(struct renderer* r, vec2 p0, vec2 p1, float width, fl
     if (fillmode == fill_hollow)
         od_draw_ellipse_ring(r->od, p0.x, p0.y, p1.x, p1.y, width, thickness, color);
     else
-    {
         od_draw_ellipse(r->od, p0.x, p0.y, p1.x, p1.y, width, color);
-        if (fillmode == fill_outline)
-            od_draw_ellipse_ring(r->od, p0.x, p0.y, p1.x, p1.y, width, RENDERER_OUTLINE_WIDTH * 2.f, 0xff000000);
-    }
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -284,11 +283,7 @@ void renderer_draw_triangle(struct renderer* r, vec2 p0, vec2 p1, vec2 p2, float
     if (fillmode == fill_hollow)
         od_draw_triangle_ring(r->od, vertices, roundness, thickness, color);
     else
-    {
         od_draw_triangle(r->od, vertices, roundness, color);
-        if (fillmode == fill_outline)
-            od_draw_triangle_ring(r->od, vertices, roundness, RENDERER_OUTLINE_WIDTH * 2.f, 0xff000000);
-    }
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -304,11 +299,7 @@ void renderer_draw_pie(struct renderer* r, vec2 center, vec2 point, float apertu
     if (fillmode == fill_hollow)
         od_draw_sector_ring(r->od, center.x, center.y, radius, start_angle, sweep_angle, thickness, color);
     else
-    {
         od_draw_sector(r->od, center.x, center.y, radius, start_angle, sweep_angle, color);
-        if (fillmode == fill_outline)
-            od_draw_sector_ring(r->od, center.x, center.y, radius, start_angle, sweep_angle, RENDERER_OUTLINE_WIDTH * 2.f, 0xff000000);
-    }
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -354,16 +345,15 @@ void renderer_draw_trapezoid(struct renderer* r, vec2 p0, vec2 p1, float radius0
     };
 
     if (fillmode != fill_hollow)
-        od_draw_polygon(r->od, vertices, 4, roundness, color);
-
-    if (fillmode != fill_solid)
     {
-        draw_color edge_color = (fillmode == fill_hollow) ? color : 0xff000000;
-        float edge_radius = (fillmode == fill_hollow) ? thickness : RENDERER_OUTLINE_WIDTH;
+        od_draw_polygon(r->od, vertices, 4, roundness, color);
+    }
+    else
+    {
         for (uint32_t i = 0; i < 4; ++i)
         {
             uint32_t next = (i + 1) % 4;
-            od_draw_capsule(r->od, vertices[2 * i], vertices[2 * i + 1], vertices[2 * next], vertices[2 * next + 1], edge_radius, edge_color);
+            od_draw_capsule(r->od, vertices[2 * i], vertices[2 * i + 1], vertices[2 * next], vertices[2 * next + 1], thickness, color);
         }
     }
 }

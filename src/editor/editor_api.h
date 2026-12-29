@@ -22,7 +22,6 @@ struct editor
     int m_AABBDebug;
     int m_LogLevel;
     int m_LogLevelCombo;
-    int m_WindowDebugOpen;
 
     const char* m_pFolderPath;
 
@@ -70,17 +69,11 @@ bool editor_get_culling_debug(void* editor);
 void editor_set_culling_debug(void* editor, bool enabled);
 bool editor_get_aabb_debug(void* editor);
 void editor_set_aabb_debug(void* editor, bool enabled);
-bool editor_is_debug_section_open(void* editor);
-void editor_set_debug_section_open(void* editor, bool enabled);
 
 bool editor_is_popup_open(void* editor);
 String_View editor_get_popup_title(void* editor);
 String_View editor_get_popup_message(void* editor);
 void editor_dismiss_popup(void* editor);
-
-float editor_get_undo_buffer_usage(void* editor);
-float editor_get_undo_states_usage(void* editor);
-uint32_t editor_get_undo_num_states(void* editor);
 
 void editor_new(void* editor);
 void editor_load(void* editor);

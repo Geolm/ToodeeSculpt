@@ -105,6 +105,26 @@ TEST primitive_update_aabb_disc_and_pie(void)
     PASS();
 }
 
+//----------------------------------------------------------------------------------------------------------------------------
+TEST primitive_update_aabb_oriented_box_hollow(void)
+{
+    struct primitive p;
+    primitive_init(&p, shape_oriented_box, test_color, 2.f, 4.f);
+    primitive_set_points(&p, 0, (vec2) {0.f, 0.f});
+    primitive_set_points(&p, 1, (vec2) {10.f, 0.f});
+    p.m_Fillmode = fill_hollow;
+    p.m_Thickness = 2.f;
+    primitive_update_aabb(&p);
+    ASSERT(vec2_equal(p.m_AABB.min, (vec2) {-3.f, -5.f}));
+    ASSERT(vec2_equal(p.m_AABB.max, (vec2) {13.f, 5.f}));
+
+    p.m_Fillmode = fill_solid;
+    primitive_update_aabb(&p);
+    ASSERT(vec2_equal(p.m_AABB.min, (vec2) {-2.f, -4.f}));
+    ASSERT(vec2_equal(p.m_AABB.max, (vec2) {12.f, 4.f}));
+    PASS();
+}
+
 TEST primitive_update_aabb_spline_and_invalid(void)
 {
     struct primitive spline;
@@ -220,6 +240,7 @@ SUITE(primitive_ops_suite)
     RUN_TEST(primitive_scale_grows_about_center);
     RUN_TEST(primitive_distance_to_nearest_point_is_squared);
     RUN_TEST(primitive_update_aabb_disc_and_pie);
+    RUN_TEST(primitive_update_aabb_oriented_box_hollow);
     RUN_TEST(primitive_update_aabb_spline_and_invalid);
     RUN_TEST(primitive_test_mouse_cursor_shape_and_vertices);
     RUN_TEST(primitive_normalize_expand_round_trip);

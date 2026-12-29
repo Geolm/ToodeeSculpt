@@ -124,7 +124,10 @@ void primitive_update_aabb(struct primitive* p)
         aabb_grow(&p->m_AABB, p->m_Fillmode == fill_hollow ? vec2_splat(p->m_Thickness * .5f) : vec2_splat(p->m_Roundness));
         break;
     }
-    case shape_oriented_box : p->m_AABB = aabb_from_rounded_obb(p->m_Points[0], p->m_Points[1], p->m_Width, p->m_Roundness); break;
+    case shape_oriented_box :
+        p->m_AABB = aabb_from_rounded_obb(p->m_Points[0], p->m_Points[1], p->m_Width,
+                                         p->m_Roundness + (p->m_Fillmode == fill_hollow ? p->m_Thickness * .5f : 0.f));
+        break;
     case shape_pie :
     {
         p->m_Direction = vec2_sub(p->m_Points[1], p->m_Points[0]);
@@ -289,6 +292,8 @@ void primitive_deserialize(struct primitive* p, serializer_context* context, uin
                 serializer_read_struct(context, p->m_Fillmode);
                 serializer_read_struct(context, p->m_Color);
             }
+            if (minor < 10)
+                p->m_Fillmode = ((uint32_t)p->m_Fillmode == 2u) ? fill_hollow : fill_solid;
             if (minor >= 9)
             {
                 uint32_t length = serializer_read_uint32_t(context);
@@ -483,7 +488,7 @@ void primitive_draw_aabb(struct primitive* p, struct renderer* gfx_context, draw
 void primitive_draw_selected(struct primitive* p, struct renderer* gfx_context, draw_color color)
 {
     renderer_begin_combination(gfx_context, 1.f, false);
-    primitive_draw(p, gfx_context, 0.f, color);
+    primitive_draw(p, gfx_context, p->m_Roundness, color);
     renderer_end_combination(gfx_context);
 
     for(uint32_t i=0; i<primitive_get_num_points(p->m_Shape); ++i)
