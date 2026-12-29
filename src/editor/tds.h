@@ -5,7 +5,7 @@
 
 #define TDS_FOURCC (0x32534446u)    // 2SDF
 #define TDS_MAJOR (2)
-#define TDS_MINOR (10)
+#define TDS_MINOR (11)
 #define TDS_FILE_MAXSIZE (1 << 16)
 
 static inline bool tds_normalizion_support(uint16_t major, uint16_t minor) {return (major>=2) && (minor>=2);}
@@ -25,6 +25,7 @@ File version history
 2.008 : drop sdf operator (add/union/subtraction/intersection) from the format
 2.009 : primitive name (length prefixed), drop global alpha (always 1.0)
 2.010 : drop per-shape outline fillmode (old 1 -> solid, old 2 hollow -> 1)
+2.011 : editor cursor and Shift+drag roundness interaction features
 
 
 */

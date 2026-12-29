@@ -181,6 +181,27 @@ TEST editor_moves_selected_primitive(void)
     PASS();
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_shift_drag_changes_roundness(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    create_disc(&e, 700.f, 400.f, 30.f);
+    move_to(&e, 720.f, 400.f);
+    editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 1, SAPP_MODIFIER_SHIFT);
+    move_to(&e, 740.f, 400.f);
+    ASSERT_IN_RANGE(50.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    move_to(&e, 710.f, 400.f);
+    ASSERT_IN_RANGE(20.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
+    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->m_Points[0], (vec2) {700.f, 400.f}));
+    ASSERT_IN_RANGE(20.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    editor_terminate(&e);
+    PASS();
+}
+
 TEST editor_undo_delete_and_key_shortcut(void)
 {
     struct editor e;
@@ -318,6 +339,7 @@ SUITE(editor_suite)
     RUN_TEST(editor_click_outside_zone_aborts_creation);
     RUN_TEST(editor_selects_and_clears_selection);
     RUN_TEST(editor_moves_selected_primitive);
+    RUN_TEST(editor_shift_drag_changes_roundness);
     RUN_TEST(editor_undo_delete_and_key_shortcut);
     RUN_TEST(editor_copy_paste_offsets_to_mouse);
     RUN_TEST(editor_layer_up_and_down_reorders);

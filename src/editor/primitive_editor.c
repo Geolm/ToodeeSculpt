@@ -71,7 +71,12 @@ void primitive_editor_on_mouse_move(struct primitive_editor* self, vec2 pos)
 
     struct primitive* selected = primitive_editor_selected_primitive_valid(self) ? plist_get(self->m_SelectedPrimitiveIndex) : NULL;
 
-    if (self->m_CurrentState == primitive_editor_set_roundness)
+    if (self->m_CurrentState == primitive_editor_changing_roundness)
+    {
+        selected->m_Roundness = float_max(0.f, self->m_Roundness + pos.x - self->m_StartingPoint.x);
+        primitive_update_aabb(selected);
+    }
+    else if (self->m_CurrentState == primitive_editor_set_roundness)
     {
         self->m_Roundness = vec2_distance(pos, self->m_Reference);
     }
@@ -235,6 +240,12 @@ static void primitive_editor_set_state(struct primitive_editor* self, enum primi
     if (new_state == primitive_editor_moving_point)
         mouse_cursor_set(mouse_cursor_hand);
 
+    if (new_state == primitive_editor_moving_primitive)
+        mouse_cursor_set(mouse_cursor_resize_all);
+
+    if (new_state == primitive_editor_changing_roundness)
+        mouse_cursor_set(mouse_cursor_hresize);
+
     if (new_state == primitive_editor_idle)
         mouse_cursor_default();
 
@@ -246,7 +257,23 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
 {
     bool left_button_pressed = (button == SAPP_MOUSEBUTTON_LEFT && action == 1);
 
-    if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition))
+    if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition) &&
+        (mods & SAPP_MODIFIER_SHIFT))
+    {
+        primitive_editor_select_primitive(self);
+        if (primitive_editor_selected_primitive_valid(self))
+        {
+            struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
+            if (selected->m_Shape == shape_disc || selected->m_Shape == shape_triangle ||
+                selected->m_Shape == shape_oriented_box || selected->m_Shape == shape_trapezoid)
+            {
+                self->m_StartingPoint = self->m_MousePosition;
+                self->m_Roundness = selected->m_Roundness;
+                primitive_editor_set_state(self, primitive_editor_changing_roundness);
+            }
+        }
+    }
+    else if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition))
     {
         if (primitive_editor_selected_primitive_valid(self))
         {
@@ -289,6 +316,14 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
         if (!vec2_similar(self->m_StartingPoint, self->m_MousePosition, 0.1f))
             primitive_editor_undo_snapshot(self);
         primitive_editor_set_state(self, primitive_editor_idle);
+    }
+    else if (self->m_CurrentState == primitive_editor_changing_roundness && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
+    {
+        struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
+        primitive_update_aabb(selected);
+        primitive_editor_set_state(self, primitive_editor_idle);
+        if (selected->m_Roundness != self->m_Roundness)
+            primitive_editor_undo_snapshot(self);
     }
     else if (self->m_CurrentState == primitive_editor_adding_points && left_button_pressed)
     {
@@ -483,7 +518,8 @@ void primitive_editor_draw(struct primitive_editor* self, struct renderer* conte
             primitive_draw_selected(plist_get(self->m_SelectedPrimitiveIndex), context, self->m_SelectedPrimitiveColor);
         }
     }
-    else if (self->m_CurrentState == primitive_editor_moving_point || self->m_CurrentState == primitive_editor_moving_primitive)
+    else if (self->m_CurrentState == primitive_editor_moving_point || self->m_CurrentState == primitive_editor_moving_primitive ||
+             self->m_CurrentState == primitive_editor_changing_roundness)
     {
         if (primitive_editor_selected_primitive_valid(self))
         {

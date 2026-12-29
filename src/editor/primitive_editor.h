@@ -25,7 +25,8 @@ enum primitive_editor_state
     primitive_editor_moving_point,
     primitive_editor_moving_primitive,
     primitive_editor_rotating_primitive,
-    primitive_editor_scaling_primitive
+    primitive_editor_scaling_primitive,
+    primitive_editor_changing_roundness
 };
 
 struct primitive_editor
