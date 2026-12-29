@@ -494,7 +494,7 @@ TEST editor_cmd_click_toggles_multiple_selection(void)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-TEST editor_marquee_selects_contained_shapes(void)
+TEST editor_marquee_selects_intersecting_shapes(void)
 {
     struct editor e;
     editor_init(&e, test_zone(), ".");
@@ -517,7 +517,12 @@ TEST editor_marquee_selects_contained_shapes(void)
     ASSERT_EQ(2, editor_get_selection_count(&e));
 
     drag_with_mods(&e, 400.f, 200.f, 500.f, 300.f, 0);
-    ASSERT_EQ(0, editor_get_selection_count(&e));
+    ASSERT_EQ(1, editor_get_selection_count(&e));
+    ASSERT(editor_is_index_selected(&e, 0));
+
+    drag_with_mods(&e, 400.f, 200.f, 520.f, 280.f, 0);
+    ASSERT_EQ(1, editor_get_selection_count(&e));
+    ASSERT(editor_is_index_selected(&e, 0));
     editor_terminate(&e);
     PASS();
 }
@@ -586,7 +591,7 @@ SUITE(editor_suite)
     RUN_TEST(editor_rotates_selected_triangle);
     RUN_TEST(editor_scales_selected_box);
     RUN_TEST(editor_cmd_click_toggles_multiple_selection);
-    RUN_TEST(editor_marquee_selects_contained_shapes);
+    RUN_TEST(editor_marquee_selects_intersecting_shapes);
     RUN_TEST(editor_moves_and_undoes_multiple_selection);
     RUN_TEST(editor_alt_drag_duplicates_shape);
     RUN_TEST(editor_facade_getters_and_setters);

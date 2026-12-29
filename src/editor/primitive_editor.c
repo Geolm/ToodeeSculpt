@@ -97,9 +97,9 @@ static aabb primitive_editor_marquee_box(struct primitive_editor const* self)
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
-static bool primitive_editor_aabb_contains(aabb outer, aabb inner)
+static bool primitive_editor_aabb_intersects(aabb a, aabb b)
 {
-    return inner.min.x >= outer.min.x && inner.min.y >= outer.min.y && inner.max.x <= outer.max.x && inner.max.y <= outer.max.y;
+    return a.min.x <= b.max.x && a.max.x >= b.min.x && a.min.y <= b.max.y && a.max.y >= b.min.y;
 }
 
 //-----------------------------------------------------------------------------------------------------------------------------
@@ -109,7 +109,7 @@ static void primitive_editor_select_marquee(struct primitive_editor* self)
     self->m_MultipleSelectionCount = 0;
     for (uint32_t i = 0; i < plist_size(); ++i)
     {
-        if (primitive_editor_aabb_contains(box, plist_get(i)->aabb))
+        if (primitive_editor_aabb_intersects(box, plist_get(i)->aabb))
             self->m_MultipleSelection[self->m_MultipleSelectionCount++] = i;
     }
     primitive_editor_sync_primary(self);

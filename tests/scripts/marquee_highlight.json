@@ -17,6 +17,6 @@
         { "type": "mouse_up", "x": 930.0, "y": 400.0, "button": "left" },
         { "type": "mouse_move", "x": 500.0, "y": 200.0 },
         { "type": "mouse_down", "x": 500.0, "y": 200.0, "button": "left" },
-        { "type": "mouse_move", "x": 1000.0, "y": 600.0 }
+        { "type": "mouse_move", "x": 1000.0, "y": 400.0 }
     ]
 }
