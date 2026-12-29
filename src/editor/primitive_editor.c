@@ -71,7 +71,48 @@ void primitive_editor_on_mouse_move(struct primitive_editor* self, vec2 pos)
 
     struct primitive* selected = primitive_editor_selected_primitive_valid(self) ? plist_get(self->m_SelectedPrimitiveIndex) : NULL;
 
-    if (self->m_CurrentState == primitive_editor_changing_roundness)
+    if (self->m_CurrentState == primitive_editor_changing_radius)
+    {
+        float delta = pos.x - self->m_StartingPoint.x;
+        float scale = float_max(0.001f, (self->m_Roundness + delta) / self->m_Roundness);
+        *selected = self->m_CopiedPrimitive;
+        if (selected->m_Shape == shape_oriented_ellipse)
+            primitive_scale(selected, scale);
+        else
+        {
+            vec2 center = selected->m_Shape == shape_pie ? selected->m_Points[0] : selected->m_Center;
+            for(uint32_t i=0; i<primitive_get_num_points(selected->m_Shape); ++i)
+            {
+                vec2 to_point = vec2_sub(self->m_CopiedPrimitive.m_Points[i], center);
+                selected->m_Points[i] = vec2_add(vec2_scale(to_point, scale), center);
+            }
+        }
+        primitive_update_aabb(selected);
+    }
+    else if (self->m_CurrentState == primitive_editor_changing_dimension)
+    {
+        float delta = pos.x - self->m_StartingPoint.x;
+        switch (selected->m_Shape)
+        {
+        case shape_disc:
+            selected->m_Roundness = float_clamp(self->m_Roundness + delta, 0.f, 1000.f);
+            break;
+        case shape_oriented_ellipse:
+        case shape_oriented_box:
+            selected->m_Width = float_clamp(self->m_Width + delta, 0.f, 1000.f);
+            break;
+        case shape_trapezoid:
+            selected->m_Width = float_clamp(self->m_Width + delta, 0.f, 400.f);
+            break;
+        case shape_pie:
+            selected->m_Aperture = float_clamp(self->m_Aperture + delta * 0.01f, 0.f, VEC2_PI);
+            break;
+        default:
+            break;
+        }
+        primitive_update_aabb(selected);
+    }
+    else if (self->m_CurrentState == primitive_editor_changing_roundness)
     {
         selected->m_Roundness = float_max(0.f, self->m_Roundness + pos.x - self->m_StartingPoint.x);
         primitive_update_aabb(selected);
@@ -243,7 +284,8 @@ static void primitive_editor_set_state(struct primitive_editor* self, enum primi
     if (new_state == primitive_editor_moving_primitive)
         mouse_cursor_set(mouse_cursor_resize_all);
 
-    if (new_state == primitive_editor_changing_roundness)
+    if (new_state == primitive_editor_changing_roundness || new_state == primitive_editor_changing_dimension ||
+        new_state == primitive_editor_changing_radius)
         mouse_cursor_set(mouse_cursor_hresize);
 
     if (new_state == primitive_editor_idle)
@@ -258,14 +300,45 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
     bool left_button_pressed = (button == SAPP_MOUSEBUTTON_LEFT && action == 1);
 
     if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition) &&
-        (mods & SAPP_MODIFIER_SHIFT))
+        (mods & SAPP_MODIFIER_CTRL))
     {
         primitive_editor_select_primitive(self);
         if (primitive_editor_selected_primitive_valid(self))
         {
             struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
-            if (selected->m_Shape == shape_disc || selected->m_Shape == shape_triangle ||
-                selected->m_Shape == shape_oriented_box || selected->m_Shape == shape_trapezoid)
+            if (selected->m_Shape == shape_disc || selected->m_Shape == shape_oriented_ellipse || selected->m_Shape == shape_oriented_box ||
+                selected->m_Shape == shape_trapezoid || selected->m_Shape == shape_pie)
+            {
+                self->m_StartingPoint = self->m_MousePosition;
+                self->m_Roundness = selected->m_Roundness;
+                self->m_Width = selected->m_Width;
+                self->m_Aperture = selected->m_Aperture;
+                primitive_editor_set_state(self, primitive_editor_changing_dimension);
+            }
+        }
+    }
+    else if (self->m_CurrentState == primitive_editor_idle && left_button_pressed && aabb_test_point(&self->m_EditionZone, self->m_MousePosition) &&
+             (mods & SAPP_MODIFIER_SHIFT))
+    {
+        primitive_editor_select_primitive(self);
+        if (primitive_editor_selected_primitive_valid(self))
+        {
+            struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
+            if (selected->m_Shape == shape_oriented_ellipse || selected->m_Shape == shape_pie || selected->m_Shape == shape_arc)
+            {
+                float radius = selected->m_Radius;
+                if (selected->m_Shape == shape_oriented_ellipse)
+                    radius = vec2_distance(selected->m_Points[0], selected->m_Points[1]) * .5f;
+                if (radius > 0.f)
+                {
+                    self->m_Roundness = radius;
+                    self->m_StartingPoint = self->m_MousePosition;
+                    self->m_CopiedPrimitive = *selected;
+                    primitive_editor_set_state(self, primitive_editor_changing_radius);
+                }
+            }
+            else if (selected->m_Shape == shape_disc || selected->m_Shape == shape_triangle ||
+                     selected->m_Shape == shape_oriented_box || selected->m_Shape == shape_trapezoid)
             {
                 self->m_StartingPoint = self->m_MousePosition;
                 self->m_Roundness = selected->m_Roundness;
@@ -323,6 +396,23 @@ void primitive_editor_on_mouse_button(struct primitive_editor* self, int button,
         primitive_update_aabb(selected);
         primitive_editor_set_state(self, primitive_editor_idle);
         if (selected->m_Roundness != self->m_Roundness)
+            primitive_editor_undo_snapshot(self);
+    }
+    else if (self->m_CurrentState == primitive_editor_changing_dimension && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
+    {
+        struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
+        primitive_update_aabb(selected);
+        primitive_editor_set_state(self, primitive_editor_idle);
+        if (selected->m_Roundness != self->m_Roundness || selected->m_Width != self->m_Width ||
+            selected->m_Aperture != self->m_Aperture)
+            primitive_editor_undo_snapshot(self);
+    }
+    else if (self->m_CurrentState == primitive_editor_changing_radius && button == SAPP_MOUSEBUTTON_LEFT && action == 0)
+    {
+        struct primitive* selected = plist_get(self->m_SelectedPrimitiveIndex);
+        primitive_update_aabb(selected);
+        primitive_editor_set_state(self, primitive_editor_idle);
+        if (fabsf(self->m_MousePosition.x - self->m_StartingPoint.x) > 0.1f)
             primitive_editor_undo_snapshot(self);
     }
     else if (self->m_CurrentState == primitive_editor_adding_points && left_button_pressed)
@@ -519,7 +609,8 @@ void primitive_editor_draw(struct primitive_editor* self, struct renderer* conte
         }
     }
     else if (self->m_CurrentState == primitive_editor_moving_point || self->m_CurrentState == primitive_editor_moving_primitive ||
-             self->m_CurrentState == primitive_editor_changing_roundness)
+             self->m_CurrentState == primitive_editor_changing_roundness || self->m_CurrentState == primitive_editor_changing_dimension ||
+             self->m_CurrentState == primitive_editor_changing_radius)
     {
         if (primitive_editor_selected_primitive_valid(self))
         {

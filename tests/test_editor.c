@@ -20,6 +20,24 @@ static void move_to(struct editor* e, float x, float y)
     editor_on_mouse_move(e, (vec2) {x, y});
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+static void ctrl_drag(struct editor* e, float x0, float y0, float x1, float y1)
+{
+    move_to(e, x0, y0);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 1, SAPP_MODIFIER_CTRL);
+    move_to(e, x1, y1);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+static void shift_drag(struct editor* e, float x0, float y0, float x1, float y1)
+{
+    move_to(e, x0, y0);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 1, SAPP_MODIFIER_SHIFT);
+    move_to(e, x1, y1);
+    editor_on_mouse_button(e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
+}
+
 static void create_disc(struct editor* e, float x, float y, float radius)
 {
     editor_start_new_shape(e, shape_disc);
@@ -202,6 +220,103 @@ TEST editor_shift_drag_changes_roundness(void)
     PASS();
 }
 
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_ctrl_drag_changes_primary_dimensions(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    create_disc(&e, 700.f, 400.f, 30.f);
+    ctrl_drag(&e, 720.f, 400.f, 740.f, 400.f);
+    ASSERT_IN_RANGE(50.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+
+    editor_new(&e);
+    editor_start_new_shape(&e, shape_oriented_box);
+    click(&e, 500.f, 300.f);
+    click(&e, 700.f, 300.f);
+    move_to(&e, 700.f, 350.f);
+    click(&e, 700.f, 350.f);
+    move_to(&e, 730.f, 350.f);
+    click(&e, 730.f, 350.f);
+    ctrl_drag(&e, 600.f, 300.f, 620.f, 300.f);
+    ASSERT_IN_RANGE(120.f, editor_get_selected_primitive(&e)->m_Width, 1e-4f);
+    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(100.f, editor_get_selected_primitive(&e)->m_Width, 1e-4f);
+
+    editor_new(&e);
+    editor_start_new_shape(&e, shape_pie);
+    click(&e, 700.f, 400.f);
+    click(&e, 800.f, 400.f);
+    move_to(&e, 700.f, 500.f);
+    click(&e, 700.f, 500.f);
+    float initial_aperture = editor_get_selected_primitive(&e)->m_Aperture;
+    ctrl_drag(&e, 750.f, 400.f, 760.f, 400.f);
+    ASSERT_IN_RANGE(initial_aperture + 0.1f, editor_get_selected_primitive(&e)->m_Aperture, 1e-4f);
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(initial_aperture, editor_get_selected_primitive(&e)->m_Aperture, 1e-4f);
+    editor_terminate(&e);
+    PASS();
+}
+
+//-----------------------------------------------------------------------------------------------------------------------------
+TEST editor_shift_drag_scales_round_shapes(void)
+{
+    struct editor e;
+    editor_init(&e, test_zone(), ".");
+    editor_start_new_shape(&e, shape_oriented_ellipse);
+    click(&e, 500.f, 300.f);
+    click(&e, 700.f, 300.f);
+    move_to(&e, 700.f, 340.f);
+    click(&e, 700.f, 340.f);
+    shift_drag(&e, 600.f, 300.f, 620.f, 300.f);
+    struct primitive* ellipse = editor_get_selected_primitive(&e);
+    ASSERT(vec2_similar(ellipse->m_Points[0], (vec2) {480.f, 300.f}, 1e-3f));
+    ASSERT(vec2_similar(ellipse->m_Points[1], (vec2) {720.f, 300.f}, 1e-3f));
+    ASSERT_IN_RANGE(96.f, ellipse->m_Width, 1e-3f);
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(80.f, editor_get_selected_primitive(&e)->m_Width, 1e-3f);
+
+    editor_new(&e);
+    editor_start_new_shape(&e, shape_pie);
+    click(&e, 700.f, 400.f);
+    click(&e, 800.f, 400.f);
+    move_to(&e, 700.f, 500.f);
+    click(&e, 700.f, 500.f);
+    float pie_aperture = editor_get_selected_primitive(&e)->m_Aperture;
+    shift_drag(&e, 750.f, 400.f, 770.f, 400.f);
+    struct primitive* pie = editor_get_selected_primitive(&e);
+    ASSERT(vec2_similar(pie->m_Points[0], (vec2) {700.f, 400.f}, 1e-3f));
+    ASSERT(vec2_similar(pie->m_Points[1], (vec2) {820.f, 400.f}, 1e-3f));
+    ASSERT_IN_RANGE(120.f, pie->m_Radius, 1e-2f);
+    ASSERT_IN_RANGE(pie_aperture, pie->m_Aperture, 1e-4f);
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(100.f, editor_get_selected_primitive(&e)->m_Radius, 1e-2f);
+
+    editor_new(&e);
+    editor_start_new_shape(&e, shape_arc);
+    click(&e, 600.f, 400.f);
+    click(&e, 700.f, 300.f);
+    click(&e, 800.f, 500.f);
+    move_to(&e, 820.f, 500.f);
+    click(&e, 820.f, 500.f);
+    struct primitive* arc = editor_get_selected_primitive(&e);
+    float initial_radius = arc->m_Radius;
+    float arc_aperture = arc->m_Aperture;
+    vec2 arc_center = arc->m_Center;
+    float start_x = arc->m_Points[0].x;
+    float start_y = arc->m_Points[0].y;
+    shift_drag(&e, start_x, start_y, start_x + 20.f, start_y);
+    ASSERT_IN_RANGE(initial_radius + 20.f, arc->m_Radius, 1e-2f);
+    ASSERT_IN_RANGE(arc_aperture, arc->m_Aperture, 1e-3f);
+    ASSERT(vec2_similar(arc->m_Center, arc_center, 1e-2f));
+    editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
+    ASSERT_IN_RANGE(initial_radius, editor_get_selected_primitive(&e)->m_Radius, 1e-2f);
+    editor_terminate(&e);
+    PASS();
+}
+
 TEST editor_undo_delete_and_key_shortcut(void)
 {
     struct editor e;
@@ -340,6 +455,8 @@ SUITE(editor_suite)
     RUN_TEST(editor_selects_and_clears_selection);
     RUN_TEST(editor_moves_selected_primitive);
     RUN_TEST(editor_shift_drag_changes_roundness);
+    RUN_TEST(editor_ctrl_drag_changes_primary_dimensions);
+    RUN_TEST(editor_shift_drag_scales_round_shapes);
     RUN_TEST(editor_undo_delete_and_key_shortcut);
     RUN_TEST(editor_copy_paste_offsets_to_mouse);
     RUN_TEST(editor_layer_up_and_down_reorders);
