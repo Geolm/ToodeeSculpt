@@ -88,6 +88,7 @@ Always apply the highest applicable version increment. Never increment more than
 ## Git
 - Don't create a branch without permission
 - Don't submit code without permission
+- Before committing run the subagent @agent-compliance and fix the issues
 - Always write one-liner commit message.
 
 ## Completion
