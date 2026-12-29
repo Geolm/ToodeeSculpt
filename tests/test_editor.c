@@ -56,9 +56,9 @@ TEST editor_creates_disc(void)
     ASSERT_EQ(0, editor_get_selected_index(&e));
     struct primitive* disc = editor_get_selected_primitive(&e);
     ASSERT(disc != NULL);
-    ASSERT(disc->m_Shape == shape_disc);
-    ASSERT(vec2_equal(disc->m_Points[0], (vec2) {700.f, 400.f}));
-    ASSERT_IN_RANGE(60.f, disc->m_Roundness, 1e-4f);
+    ASSERT(disc->shape == shape_disc);
+    ASSERT(vec2_equal(disc->points[0], (vec2) {700.f, 400.f}));
+    ASSERT_IN_RANGE(60.f, disc->roundness, 1e-4f);
     editor_draw(&e, NULL);
     editor_terminate(&e);
     PASS();
@@ -77,9 +77,9 @@ TEST editor_creates_box_with_width_and_roundness(void)
     click(&e, 730.f, 350.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
     struct primitive* box = editor_get_selected_primitive(&e);
-    ASSERT(box->m_Shape == shape_oriented_box);
-    ASSERT_IN_RANGE(100.f, box->m_Width, 1e-4f);
-    ASSERT_IN_RANGE(30.f, box->m_Roundness, 1e-4f);
+    ASSERT(box->shape == shape_oriented_box);
+    ASSERT_IN_RANGE(100.f, box->width, 1e-4f);
+    ASSERT_IN_RANGE(30.f, box->roundness, 1e-4f);
     editor_terminate(&e);
     PASS();
 }
@@ -95,7 +95,7 @@ TEST editor_creates_triangle_ellipse_and_pie(void)
     move_to(&e, 530.f, 500.f);
     click(&e, 530.f, 500.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
-    ASSERT(editor_get_selected_primitive(&e)->m_Shape == shape_triangle);
+    ASSERT(editor_get_selected_primitive(&e)->shape == shape_triangle);
     editor_new(&e);
     editor_start_new_shape(&e, shape_oriented_ellipse);
     click(&e, 500.f, 300.f);
@@ -103,7 +103,7 @@ TEST editor_creates_triangle_ellipse_and_pie(void)
     move_to(&e, 700.f, 340.f);
     click(&e, 700.f, 340.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
-    ASSERT(editor_get_selected_primitive(&e)->m_Shape == shape_oriented_ellipse);
+    ASSERT(editor_get_selected_primitive(&e)->shape == shape_oriented_ellipse);
     editor_new(&e);
     editor_start_new_shape(&e, shape_pie);
     click(&e, 700.f, 400.f);
@@ -112,8 +112,8 @@ TEST editor_creates_triangle_ellipse_and_pie(void)
     click(&e, 700.f, 500.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
     struct primitive* pie = editor_get_selected_primitive(&e);
-    ASSERT(pie->m_Shape == shape_pie);
-    ASSERT(pie->m_Radius > 0.f);
+    ASSERT(pie->shape == shape_pie);
+    ASSERT(pie->radius > 0.f);
     editor_terminate(&e);
     PASS();
 }
@@ -129,8 +129,8 @@ TEST editor_creates_arc_spline_and_trapezoid(void)
     move_to(&e, 820.f, 400.f);
     click(&e, 820.f, 400.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
-    ASSERT(editor_get_selected_primitive(&e)->m_Shape == shape_arc);
-    ASSERT(editor_get_selected_primitive(&e)->m_Radius > 0.f);
+    ASSERT(editor_get_selected_primitive(&e)->shape == shape_arc);
+    ASSERT(editor_get_selected_primitive(&e)->radius > 0.f);
     editor_new(&e);
     editor_start_new_shape(&e, shape_spline);
     click(&e, 500.f, 300.f);
@@ -140,7 +140,7 @@ TEST editor_creates_arc_spline_and_trapezoid(void)
     move_to(&e, 920.f, 300.f);
     click(&e, 920.f, 300.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
-    ASSERT_EQ(6, editor_get_selected_primitive(&e)->m_NumArcs);
+    ASSERT_EQ(6, editor_get_selected_primitive(&e)->num_arcs);
     editor_new(&e);
     editor_start_new_shape(&e, shape_trapezoid);
     click(&e, 500.f, 300.f);
@@ -152,7 +152,7 @@ TEST editor_creates_arc_spline_and_trapezoid(void)
     move_to(&e, 730.f, 360.f);
     click(&e, 730.f, 360.f);
     ASSERT_EQ(1, editor_get_primitive_count(&e));
-    ASSERT(editor_get_selected_primitive(&e)->m_Shape == shape_trapezoid);
+    ASSERT(editor_get_selected_primitive(&e)->shape == shape_trapezoid);
     editor_terminate(&e);
     PASS();
 }
@@ -194,7 +194,7 @@ TEST editor_moves_selected_primitive(void)
     move_to(&e, 720.f, 420.f);
     editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
     struct primitive* disc = editor_get_selected_primitive(&e);
-    ASSERT(vec2_equal(disc->m_Points[0], (vec2) {720.f, 420.f}));
+    ASSERT(vec2_equal(disc->points[0], (vec2) {720.f, 420.f}));
     editor_terminate(&e);
     PASS();
 }
@@ -208,14 +208,14 @@ TEST editor_shift_drag_changes_roundness(void)
     move_to(&e, 720.f, 400.f);
     editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 1, SAPP_MODIFIER_SHIFT);
     move_to(&e, 740.f, 400.f);
-    ASSERT_IN_RANGE(50.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT_IN_RANGE(50.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
     move_to(&e, 710.f, 400.f);
-    ASSERT_IN_RANGE(20.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT_IN_RANGE(20.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
     editor_on_mouse_button(&e, SAPP_MOUSEBUTTON_LEFT, 0, 0);
-    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->m_Points[0], (vec2) {700.f, 400.f}));
-    ASSERT_IN_RANGE(20.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->points[0], (vec2) {700.f, 400.f}));
+    ASSERT_IN_RANGE(20.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
     editor_terminate(&e);
     PASS();
 }
@@ -227,9 +227,9 @@ TEST editor_ctrl_drag_changes_primary_dimensions(void)
     editor_init(&e, test_zone(), ".");
     create_disc(&e, 700.f, 400.f, 30.f);
     ctrl_drag(&e, 720.f, 400.f, 740.f, 400.f);
-    ASSERT_IN_RANGE(50.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT_IN_RANGE(50.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
 
     editor_new(&e);
     editor_start_new_shape(&e, shape_oriented_box);
@@ -240,10 +240,10 @@ TEST editor_ctrl_drag_changes_primary_dimensions(void)
     move_to(&e, 730.f, 350.f);
     click(&e, 730.f, 350.f);
     ctrl_drag(&e, 600.f, 300.f, 620.f, 300.f);
-    ASSERT_IN_RANGE(120.f, editor_get_selected_primitive(&e)->m_Width, 1e-4f);
-    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->m_Roundness, 1e-4f);
+    ASSERT_IN_RANGE(120.f, editor_get_selected_primitive(&e)->width, 1e-4f);
+    ASSERT_IN_RANGE(30.f, editor_get_selected_primitive(&e)->roundness, 1e-4f);
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(100.f, editor_get_selected_primitive(&e)->m_Width, 1e-4f);
+    ASSERT_IN_RANGE(100.f, editor_get_selected_primitive(&e)->width, 1e-4f);
 
     editor_new(&e);
     editor_start_new_shape(&e, shape_pie);
@@ -251,11 +251,11 @@ TEST editor_ctrl_drag_changes_primary_dimensions(void)
     click(&e, 800.f, 400.f);
     move_to(&e, 700.f, 500.f);
     click(&e, 700.f, 500.f);
-    float initial_aperture = editor_get_selected_primitive(&e)->m_Aperture;
+    float initial_aperture = editor_get_selected_primitive(&e)->aperture;
     ctrl_drag(&e, 750.f, 400.f, 760.f, 400.f);
-    ASSERT_IN_RANGE(initial_aperture + 0.1f, editor_get_selected_primitive(&e)->m_Aperture, 1e-4f);
+    ASSERT_IN_RANGE(initial_aperture + 0.1f, editor_get_selected_primitive(&e)->aperture, 1e-4f);
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(initial_aperture, editor_get_selected_primitive(&e)->m_Aperture, 1e-4f);
+    ASSERT_IN_RANGE(initial_aperture, editor_get_selected_primitive(&e)->aperture, 1e-4f);
     editor_terminate(&e);
     PASS();
 }
@@ -272,11 +272,11 @@ TEST editor_shift_drag_scales_round_shapes(void)
     click(&e, 700.f, 340.f);
     shift_drag(&e, 600.f, 300.f, 620.f, 300.f);
     struct primitive* ellipse = editor_get_selected_primitive(&e);
-    ASSERT(vec2_similar(ellipse->m_Points[0], (vec2) {480.f, 300.f}, 1e-3f));
-    ASSERT(vec2_similar(ellipse->m_Points[1], (vec2) {720.f, 300.f}, 1e-3f));
-    ASSERT_IN_RANGE(96.f, ellipse->m_Width, 1e-3f);
+    ASSERT(vec2_similar(ellipse->points[0], (vec2) {480.f, 300.f}, 1e-3f));
+    ASSERT(vec2_similar(ellipse->points[1], (vec2) {720.f, 300.f}, 1e-3f));
+    ASSERT_IN_RANGE(96.f, ellipse->width, 1e-3f);
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(80.f, editor_get_selected_primitive(&e)->m_Width, 1e-3f);
+    ASSERT_IN_RANGE(80.f, editor_get_selected_primitive(&e)->width, 1e-3f);
 
     editor_new(&e);
     editor_start_new_shape(&e, shape_pie);
@@ -284,15 +284,15 @@ TEST editor_shift_drag_scales_round_shapes(void)
     click(&e, 800.f, 400.f);
     move_to(&e, 700.f, 500.f);
     click(&e, 700.f, 500.f);
-    float pie_aperture = editor_get_selected_primitive(&e)->m_Aperture;
+    float pie_aperture = editor_get_selected_primitive(&e)->aperture;
     shift_drag(&e, 750.f, 400.f, 770.f, 400.f);
     struct primitive* pie = editor_get_selected_primitive(&e);
-    ASSERT(vec2_similar(pie->m_Points[0], (vec2) {700.f, 400.f}, 1e-3f));
-    ASSERT(vec2_similar(pie->m_Points[1], (vec2) {820.f, 400.f}, 1e-3f));
-    ASSERT_IN_RANGE(120.f, pie->m_Radius, 1e-2f);
-    ASSERT_IN_RANGE(pie_aperture, pie->m_Aperture, 1e-4f);
+    ASSERT(vec2_similar(pie->points[0], (vec2) {700.f, 400.f}, 1e-3f));
+    ASSERT(vec2_similar(pie->points[1], (vec2) {820.f, 400.f}, 1e-3f));
+    ASSERT_IN_RANGE(120.f, pie->radius, 1e-2f);
+    ASSERT_IN_RANGE(pie_aperture, pie->aperture, 1e-4f);
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(100.f, editor_get_selected_primitive(&e)->m_Radius, 1e-2f);
+    ASSERT_IN_RANGE(100.f, editor_get_selected_primitive(&e)->radius, 1e-2f);
 
     editor_new(&e);
     editor_start_new_shape(&e, shape_arc);
@@ -302,17 +302,17 @@ TEST editor_shift_drag_scales_round_shapes(void)
     move_to(&e, 820.f, 500.f);
     click(&e, 820.f, 500.f);
     struct primitive* arc = editor_get_selected_primitive(&e);
-    float initial_radius = arc->m_Radius;
-    float arc_aperture = arc->m_Aperture;
-    vec2 arc_center = arc->m_Center;
-    float start_x = arc->m_Points[0].x;
-    float start_y = arc->m_Points[0].y;
+    float initial_radius = arc->radius;
+    float arc_aperture = arc->aperture;
+    vec2 arc_center = arc->center;
+    float start_x = arc->points[0].x;
+    float start_y = arc->points[0].y;
     shift_drag(&e, start_x, start_y, start_x + 20.f, start_y);
-    ASSERT_IN_RANGE(initial_radius + 20.f, arc->m_Radius, 1e-2f);
-    ASSERT_IN_RANGE(arc_aperture, arc->m_Aperture, 1e-3f);
-    ASSERT(vec2_similar(arc->m_Center, arc_center, 1e-2f));
+    ASSERT_IN_RANGE(initial_radius + 20.f, arc->radius, 1e-2f);
+    ASSERT_IN_RANGE(arc_aperture, arc->aperture, 1e-3f);
+    ASSERT(vec2_similar(arc->center, arc_center, 1e-2f));
     editor_on_key_event(&e, SAPP_KEYCODE_Z, 1, SAPP_MODIFIER_SUPER);
-    ASSERT_IN_RANGE(initial_radius, editor_get_selected_primitive(&e)->m_Radius, 1e-2f);
+    ASSERT_IN_RANGE(initial_radius, editor_get_selected_primitive(&e)->radius, 1e-2f);
     editor_terminate(&e);
     PASS();
 }
@@ -343,7 +343,7 @@ TEST editor_copy_paste_offsets_to_mouse(void)
     editor_paste(&e);
     ASSERT_EQ(2, editor_get_primitive_count(&e));
     struct primitive* pasted = editor_get_selected_primitive(&e);
-    ASSERT(vec2_equal(pasted->m_Points[0], (vec2) {900.f, 500.f}));
+    ASSERT(vec2_equal(pasted->points[0], (vec2) {900.f, 500.f}));
     editor_terminate(&e);
     PASS();
 }
@@ -357,10 +357,10 @@ TEST editor_layer_up_and_down_reorders(void)
     editor_select_index(&e, 0);
     editor_move_layer_up(&e);
     ASSERT_EQ(1, editor_get_selected_index(&e));
-    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->m_Points[0], (vec2) {700.f, 400.f}));
+    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->points[0], (vec2) {700.f, 400.f}));
     editor_move_layer_down(&e);
     ASSERT_EQ(0, editor_get_selected_index(&e));
-    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->m_Points[0], (vec2) {700.f, 400.f}));
+    ASSERT(vec2_equal(editor_get_selected_primitive(&e)->points[0], (vec2) {700.f, 400.f}));
     editor_terminate(&e);
     PASS();
 }
@@ -379,8 +379,8 @@ TEST editor_rotates_selected_triangle(void)
     move_to(&e, 536.6667f, 623.3333f);
     click(&e, 536.6667f, 623.3333f);
     struct primitive* triangle = editor_get_selected_primitive(&e);
-    ASSERT_IN_RANGE(573.3333f, triangle->m_Points[0].x, 1e-3f);
-    ASSERT_IN_RANGE(300.f, triangle->m_Points[0].y, 1e-3f);
+    ASSERT_IN_RANGE(573.3333f, triangle->points[0].x, 1e-3f);
+    ASSERT_IN_RANGE(300.f, triangle->points[0].y, 1e-3f);
     editor_terminate(&e);
     PASS();
 }
@@ -400,8 +400,8 @@ TEST editor_scales_selected_box(void)
     move_to(&e, 758.f, 340.f);
     click(&e, 758.f, 340.f);
     struct primitive* box = editor_get_selected_primitive(&e);
-    ASSERT(vec2_equal(box->m_Points[0], (vec2) {445.f, 300.f}));
-    ASSERT(vec2_equal(box->m_Points[1], (vec2) {665.f, 300.f}));
+    ASSERT(vec2_equal(box->points[0], (vec2) {445.f, 300.f}));
+    ASSERT(vec2_equal(box->points[1], (vec2) {665.f, 300.f}));
     editor_terminate(&e);
     PASS();
 }
@@ -440,7 +440,7 @@ TEST editor_grid_snap_rounds_click_positions(void)
     move_to(&e, 731.f, 401.f);
     click(&e, 731.f, 401.f);
     struct primitive* disc = editor_get_selected_primitive(&e);
-    ASSERT(vec2_equal(disc->m_Points[0], (vec2) {675.f, 408.f}));
+    ASSERT(vec2_equal(disc->points[0], (vec2) {675.f, 408.f}));
     editor_terminate(&e);
     PASS();
 }

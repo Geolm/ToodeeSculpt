@@ -45,26 +45,26 @@ enum primitive_edition
 
 struct primitive
 {
-    struct arc m_Arcs[primitive_max_arcs];
-    aabb m_AABB;
-    vec2 m_Points[PRIMITIVE_MAXPOINTS];
-    vec2 m_Direction;
-    vec2 m_Center;
-    float m_Width; 
-    float m_Aperture;
-    float m_Roundness;
-    float m_Thickness;
-    float m_Radius;
-    enum primitive_shape m_Shape;
-    uint32_t m_NumArcs;
-    enum primitive_fillmode m_Fillmode;
-    color4f m_Color;
+    struct arc arcs[primitive_max_arcs];
+    aabb aabb;
+    vec2 points[PRIMITIVE_MAXPOINTS];
+    vec2 direction;
+    vec2 center;
+    float width;
+    float aperture;
+    float roundness;
+    float thickness;
+    float radius;
+    enum primitive_shape shape;
+    uint32_t num_arcs;
+    enum primitive_fillmode fill_mode;
+    color4f color;
     // name bytes, not null terminated; use primitive_name() for a String_View over them
-    char m_Name[PRIMITIVE_NAME_MAX];
-    uint32_t m_NameLength;
+    char name[PRIMITIVE_NAME_MAX];
+    uint32_t name_length;
 
     // edit variable
-    enum primitive_edition m_Editmode;
+    enum primitive_edition edit_mode;
 };
 
 extern struct palette primitive_palette;
@@ -114,28 +114,28 @@ static inline uint32_t primitive_get_num_points(enum primitive_shape shape)
 //----------------------------------------------------------------------------------------------------------------------------
 static inline void primitive_set_points(struct primitive* p, uint32_t index, vec2 point) 
 {
-    assert(index < primitive_get_num_points(p->m_Shape)); 
-    p->m_Points[index] = point;
+    assert(index < primitive_get_num_points(p->shape));
+    p->points[index] = point;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
 static inline vec2 primitive_get_points(struct primitive* p, uint32_t index) 
 {
-    assert(index < primitive_get_num_points(p->m_Shape)); 
-    return p->m_Points[index];
+    assert(index < primitive_get_num_points(p->shape));
+    return p->points[index];
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
 static inline void primitive_set_invalid(struct primitive* p)
 {
-    p->m_Shape = shape_invalid;
-    p->m_NameLength = 0;
+    p->shape = shape_invalid;
+    p->name_length = 0;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
 static inline bool primitive_is_valid(struct primitive* p)
 {
-    return p->m_Shape != shape_invalid;
+    return p->shape != shape_invalid;
 }
 
 #endif

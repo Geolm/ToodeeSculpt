@@ -128,7 +128,7 @@ void plist_deserialize(serializer_context* context, uint16_t major, uint16_t min
     for(uint32_t i=0; i<stored; ++i)
     {
         struct primitive* p = plist_get(i);
-        if (p->m_NameLength == 0)
+        if (p->name_length == 0)
             primitive_assign_unique_name(p);
     }
 }

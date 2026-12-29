@@ -446,7 +446,7 @@ static void ui_declare_shapes(struct ui_context* ui, void* editor)
         bool hovered = Clay_PointerOver(id);
         String_View name = primitive_name(plist_get(index));
         if (name.count == 0)
-            name = primitive_shape_name(plist_get(index)->m_Shape);
+            name = primitive_shape_name(plist_get(index)->shape);
         CLAY({ .id = id,
                .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(44) },
                            .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
@@ -533,33 +533,33 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
 
     String_View title = primitive_name(selected);
     if (title.count == 0)
-        title = primitive_shape_name(selected->m_Shape);
+        title = primitive_shape_name(selected->shape);
     ui_text(title, 1, 23, ui_text_color());
-    switch (selected->m_Shape)
+    switch (selected->shape)
     {
     case shape_disc:
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRadius"), SV("Radius"), &selected->m_Roundness, 0.f, 1000.f, 1.f, "%3.0f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRadius"), SV("Radius"), &selected->roundness, 0.f, 1000.f, 1.f, "%3.0f");
         break;
     case shape_oriented_ellipse:
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth"), SV("Width"), &selected->m_Width, 0.f, 1000.f, 0.1f, "%3.2f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth"), SV("Width"), &selected->width, 0.f, 1000.f, 0.1f, "%3.2f");
         break;
     case shape_triangle:
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRoundness"), SV("Roundness"), &selected->m_Roundness, 0.f, 100.f, 0.1f, "%3.2f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRoundness"), SV("Roundness"), &selected->roundness, 0.f, 100.f, 0.1f, "%3.2f");
         break;
     case shape_oriented_box:
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth"), SV("Width"), &selected->m_Width, 0.f, 1000.f, 0.1f, "%3.2f");
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRoundness"), SV("Roundness"), &selected->m_Roundness, 0.f, 100.f, 0.1f, "%3.2f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth"), SV("Width"), &selected->width, 0.f, 1000.f, 0.1f, "%3.2f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRoundness"), SV("Roundness"), &selected->roundness, 0.f, 100.f, 0.1f, "%3.2f");
         break;
     case shape_pie:
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspAperture"), SV("Aperture"), &selected->m_Aperture, 0.f, VEC2_PI, 0.01f, "%3.2f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspAperture"), SV("Aperture"), &selected->aperture, 0.f, VEC2_PI, 0.01f, "%3.2f");
         break;
     case shape_spline:
-        ui_text(ui_format_text(ui, "Num arcs  %u", selected->m_NumArcs), 0, 22, ui_text_color());
+        ui_text(ui_format_text(ui, "Num arcs  %u", selected->num_arcs), 0, 22, ui_text_color());
         break;
     case shape_trapezoid:
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth1"), SV("Width 1"), &selected->m_Width, 0.f, 400.f, 1.f, "%3.0f");
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth2"), SV("Width 2"), &selected->m_Radius, 0.f, 400.f, 1.f, "%3.0f");
-        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRoundness"), SV("Roundness"), &selected->m_Roundness, 0.f, 100.f, 0.1f, "%3.2f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth1"), SV("Width 1"), &selected->width, 0.f, 400.f, 1.f, "%3.0f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspWidth2"), SV("Width 2"), &selected->radius, 0.f, 400.f, 1.f, "%3.0f");
+        ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRoundness"), SV("Roundness"), &selected->roundness, 0.f, 100.f, 0.1f, "%3.2f");
         break;
     default:
         break;
@@ -567,22 +567,22 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
 
     ui_section_text(SV("APPEARANCE"));
     static const char* const fillmode_names[fill_last] = { "solid", "hollow" };
-    uint32_t fillmode = ui_segmented(ui, SV("Fillmode"), fillmode_names, fill_last, (uint32_t)selected->m_Fillmode);
-    if (fillmode != (uint32_t)selected->m_Fillmode)
+    uint32_t fillmode = ui_segmented(ui, SV("Fillmode"), fillmode_names, fill_last, (uint32_t)selected->fill_mode);
+    if (fillmode != (uint32_t)selected->fill_mode)
     {
-        selected->m_Fillmode = (enum primitive_fillmode)fillmode;
+        selected->fill_mode = (enum primitive_fillmode)fillmode;
         primitive_update_aabb(selected);
         editor_commit_selected(editor);
     }
-    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspThickness"), SV("Thickness"), &selected->m_Thickness, 0.f, primitive_max_thickness, 0.1f, "%3.2f");
+    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspThickness"), SV("Thickness"), &selected->thickness, 0.f, primitive_max_thickness, 0.1f, "%3.2f");
 
     ui_section_text(SV("COLOR"));
     CLAY({ .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(44) } },
-           .backgroundColor = ui_packed_color(color4f_to_packed_color(selected->m_Color)),
+           .backgroundColor = ui_packed_color(color4f_to_packed_color(selected->color)),
            .cornerRadius = CLAY_CORNER_RADIUS(6) }) {}
-    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRed"), SV("Red"), &selected->m_Color.red, 0.f, 1.f, 0.001f, "%1.2f");
-    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspGreen"), SV("Green"), &selected->m_Color.green, 0.f, 1.f, 0.001f, "%1.2f");
-    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspBlue"), SV("Blue"), &selected->m_Color.blue, 0.f, 1.f, 0.001f, "%1.2f");
+    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspRed"), SV("Red"), &selected->color.red, 0.f, 1.f, 0.001f, "%1.2f");
+    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspGreen"), SV("Green"), &selected->color.green, 0.f, 1.f, 0.001f, "%1.2f");
+    ui_inspector_slider(ui, editor, selected, CLAY_ID("InspBlue"), SV("Blue"), &selected->color.blue, 0.f, 1.f, 0.001f, "%1.2f");
 
     ui_section_text(SV("PALETTE"));
     uint32_t entries_per_row = 8;
@@ -596,7 +596,7 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
                 Clay_ElementId id = CLAY_IDI("PaletteSwatch", i);
                 bool hovered = Clay_PointerOver(id);
                 color4f swatch_color = unpacked_color(primitive_palette.entries[i]);
-                bool is_current = color4f_similar(&selected->m_Color, &swatch_color, 1.f / 255.f);
+                bool is_current = color4f_similar(&selected->color, &swatch_color, 1.f / 255.f);
                 CLAY({ .id = id,
                        .layout = { .sizing = { CLAY_SIZING_FIXED(36), CLAY_SIZING_FIXED(36) } },
                        .backgroundColor = ui_packed_color(primitive_palette.entries[i]),
@@ -605,7 +605,7 @@ static void ui_declare_inspector(struct ui_context* ui, void* editor)
                                             : (Clay_BorderElementConfig) { .color = ui_color(0, 0, 0, 0), .width = { 0, 0, 0, 0 } } }) {}
                 if (hovered && ui->pointer_pressed_this_frame)
                 {
-                    selected->m_Color = unpacked_color(primitive_palette.entries[i]);
+                    selected->color = unpacked_color(primitive_palette.entries[i]);
                     editor_commit_selected(editor);
                 }
             }

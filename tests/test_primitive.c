@@ -77,8 +77,8 @@ TEST primitive_name_survives_serialize_round_trip(void)
     primitive_set_points(&original, 0, (vec2) { 0.f, 0.f });
     primitive_set_points(&original, 1, (vec2) { 10.f, 0.f });
     primitive_set_points(&original, 2, (vec2) { 0.f, 10.f });
-    original.m_NameLength = 10;
-    memcpy(original.m_Name, "triangle_9", 10);
+    original.name_length = 10;
+    memcpy(original.name, "triangle_9", 10);
 
     uint8_t buffer[4096];
     serializer_context serializer;
@@ -92,8 +92,8 @@ TEST primitive_name_survives_serialize_round_trip(void)
     primitive_deserialize(&loaded, &serializer, 2, 9);
     ASSERT(serializer_get_status(&serializer) == serializer_no_error);
     ASSERT(name_view_matches(primitive_name(&loaded), "triangle_9"));
-    ASSERT_EQ(loaded.m_Shape, original.m_Shape);
-    ASSERT_EQ(loaded.m_NameLength, original.m_NameLength);
+    ASSERT_EQ(loaded.shape, original.shape);
+    ASSERT_EQ(loaded.name_length, original.name_length);
     PASS();
 }
 
@@ -107,12 +107,12 @@ TEST primitive_deserialize_without_name_stays_unnamed(void)
     uint8_t buffer[4096];
     serializer_context serializer;
     serializer_init(&serializer, buffer, sizeof(buffer));
-    serializer_write_struct(&serializer, original.m_Shape);
-    serializer_write_blob(&serializer, original.m_Points, sizeof(vec2));
-    serializer_write_float(&serializer, original.m_Roundness);
-    serializer_write_float(&serializer, original.m_Thickness);
-    serializer_write_struct(&serializer, original.m_Fillmode);
-    serializer_write_struct(&serializer, original.m_Color);
+    serializer_write_struct(&serializer, original.shape);
+    serializer_write_blob(&serializer, original.points, sizeof(vec2));
+    serializer_write_float(&serializer, original.roundness);
+    serializer_write_float(&serializer, original.thickness);
+    serializer_write_struct(&serializer, original.fill_mode);
+    serializer_write_struct(&serializer, original.color);
 
     struct primitive loaded;
     memset(&loaded, 0, sizeof(loaded));
@@ -146,7 +146,7 @@ static enum primitive_fillmode deserialize_stored_fillmode(uint32_t stored)
     primitive_deserialize(&loaded, &serializer, 2, 8);
     if (serializer_get_status(&serializer) != serializer_no_error)
         return fill_last;
-    return loaded.m_Fillmode;
+    return loaded.fill_mode;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ TEST plist_push_drops_beyond_capacity(void)
     make_disc_at(&disc, -1.f);
     plist_push(&disc);
     ASSERT_EQ(PRIMITIVE_LIST_CAPACITY, plist_size());
-    ASSERT(plist_get(0)->m_Points[0].x == 0.f);
+    ASSERT(plist_get(0)->points[0].x == 0.f);
     plist_terminate();
     PASS();
 }
@@ -217,16 +217,16 @@ TEST plist_insert_at_end_and_erase_shifts(void)
     make_disc_at(&disc, 9.f);
     plist_insert(3, &disc);
     ASSERT_EQ(4, plist_size());
-    ASSERT(plist_get(3)->m_Points[0].x == 9.f);
+    ASSERT(plist_get(3)->points[0].x == 9.f);
     make_disc_at(&disc, 8.f);
     plist_insert(0, &disc);
     ASSERT_EQ(5, plist_size());
-    ASSERT(plist_get(0)->m_Points[0].x == 8.f);
-    ASSERT(plist_get(1)->m_Points[0].x == 0.f);
+    ASSERT(plist_get(0)->points[0].x == 8.f);
+    ASSERT(plist_get(1)->points[0].x == 0.f);
     plist_erase(1);
     ASSERT_EQ(4, plist_size());
-    ASSERT(plist_get(0)->m_Points[0].x == 8.f);
-    ASSERT(plist_get(1)->m_Points[0].x == 1.f);
+    ASSERT(plist_get(0)->points[0].x == 8.f);
+    ASSERT(plist_get(1)->points[0].x == 1.f);
     plist_terminate();
     PASS();
 }
@@ -250,7 +250,7 @@ TEST plist_deserialize_clamps_oversized_file(void)
     plist_deserialize(&serializer, 2, 9, false, NULL);
     ASSERT(serializer_get_status(&serializer) == serializer_no_error);
     ASSERT_EQ(PRIMITIVE_LIST_CAPACITY, plist_size());
-    ASSERT(plist_get(511)->m_Points[0].x == 511.f);
+    ASSERT(plist_get(511)->points[0].x == 511.f);
     plist_terminate();
     PASS();
 }
